@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;text-align:center;">
+  <div style="font-size:4rem;margin-bottom:16px;">
+    {% if code == 404 %}🔍{% else %}⚠️{% endif %}
+  </div>
+  <div style="font-size:2rem;font-weight:700;color:var(--text);margin-bottom:8px;">{{ code }}</div>
+  <div style="font-size:1.1rem;font-weight:600;color:var(--text);margin-bottom:12px;">{{ titre }}</div>
+  <div style="font-size:0.85rem;color:var(--text2);margin-bottom:8px;max-width:400px;">{{ message }}</div>
+  <div style="font-size:0.82rem;color:var(--text3);margin-bottom:24px;max-width:400px;padding:12px;background:var(--bg3);border-radius:8px;">
+    💡 {{ solution }}
+  </div>
+  <a href="/" class="btn btn-primary">Retour au dashboard</a>
+</div>
+{% endblock %}

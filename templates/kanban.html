@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% set page = "kanban" %}
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+  <div class="page-title">Vue Kanban</div>
+  <div style="display:flex;gap:8px;">
+    <a href="/candidatures" class="btn btn-secondary btn-sm">Vue tableau →</a>
+    <button class="btn btn-primary btn-sm" onclick="showModal('modal-add')">+ Candidature</button>
+  </div>
+</div>
+<div class="page-sub">Glisse les cartes pour changer le statut</div>
+
+<style>
+.kanban-board{display:flex;gap:10px;overflow-x:auto;padding-bottom:16px;margin-top:16px;}
+.kanban-col{min-width:200px;width:200px;flex-shrink:0;}
+.col-header{padding:8px 12px;border-radius:8px 8px 0 0;font-size:0.75rem;font-weight:600;display:flex;align-items:center;justify-content:space-between;}
+.col-body{background:var(--bg3);border:1px solid var(--border);border-top:none;border-radius:0 0 8px 8px;min-height:300px;padding:8px;display:flex;flex-direction:column;gap:6px;}
+.kcard{background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:10px;cursor:grab;transition:all .15s;font-size:0.78rem;}
+.kcard:hover{border-color:var(--border2);transform:translateY(-1px);}
+.kcard.dragging{opacity:0.4;cursor:grabbing;}
+.kcard-entreprise{font-weight:600;color:var(--text);margin-bottom:3px;}
+.kcard-poste{color:var(--text2);font-size:0.72rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.kcard-date{color:var(--text3);font-size:0.68rem;margin-top:6px;font-family:'JetBrains Mono';}
+.kcard-actions{display:flex;gap:4px;margin-top:8px;}
+.col-body.drag-over{background:var(--bg2);border-color:var(--purple);}
+.count-badge{background:rgba(255,255,255,0.2);color:inherit;padding:1px 7px;border-radius:20px;font-size:0.68rem;}
+</style>
+
+<div class="kanban-board" id="kanban-board">
+  <div style="color:var(--text3);padding:40px;text-align:center;width:100%;">Chargement...</div>
+</div>
+
+<!-- Modal ajout -->
+<div class="modal-overlay" id="modal-add">
+  <div class="modal">
+    <div class="modal-title">Nouvelle candidature</div>
+    <div class="form-grid">
+      <div class="form-row">
+        <div class="form-group"><label>Entreprise *</label><input id="k-entreprise"></div>
+        <div class="form-group"><label>Secteur</label>
+          <select id="k-secteur"><option>Défense</option><option>Aéronautique</option><option>Automobile</option><option>Énergie</option><option>Maritime</option><option>Nucléaire</option></select>
+        </div>
+      </div>
+      <div class="form-group"><label>Poste *</label><input id="k-poste"></div>
+      <div class="form-row">
+        <div class="form-group"><label>Ville</label><input id="k-ville"></div>
+        <div class="form-group"><label>Source</label>
+          <select id="k-source"><option>LinkedIn</option><option>Indeed</option><option>WTTJ</option><option>Site entreprise</option><option>Autre</option></select>
+        </div>
+      </div>
+      <div class="form-group"><label>Lien offre</label><input id="k-lien" placeholder="https://..."></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;">
+      <button class="btn btn-secondary" onclick="hideModal('modal-add')">Annuler</button>
+      <button class="btn btn-primary" onclick="ajouterCandidature()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLONNES = [
+  {key:"En cours de rédaction", label:"En rédaction", color:"#534AB7"},
+  {key:"Envoyée",               label:"Envoyée",      color:"#185FA5"},
+  {key:"En attente",            label:"En attente",   color:"#1565C0"},
+  {key:"Relance 1",             label:"Relance 1",    color:"#E65100"},
+  {key:"Relance 2",             label:"Relance 2",    color:"#BF360C"},
+  {key:"Entretien planifié",    label:"Entretien",    color:"#1D9E75"},
+  {key:"Acceptée",              label:"Acceptée ✓",   color:"#2E7D32"},
+  {key:"Refusée",               label:"Refusée",      color:"#B71C1C"},
+];
+
+let dragCard = null;
+let dragId = null;
+
+async function chargerKanban(){
+  const data = await api('/api/kanban');
+  const board = document.getElementById('kanban-board');
+  board.innerHTML = '';
+
+  COLONNES.forEach(col => {
+    const cards = data[col.key] || [];
+    const colEl = document.createElement('div');
+    colEl.className = 'kanban-col';
+    colEl.innerHTML = `
+      <div class="col-header" style="background:${col.color}22;color:${col.color};border:1px solid ${col.color}44;">
+        <span>${col.label}</span>
+        <span class="count-badge">${cards.length}</span>
+      </div>
+      <div class="col-body" data-statut="${col.key}" 
+        ondragover="onDragOver(event)" ondrop="onDrop(event,this)" ondragleave="onDragLeave(event)">
+        ${cards.map(c => `
+          <div class="kcard" draggable="true" data-id="${c.id}"
+            ondragstart="onDragStart(event,${c.id})" ondragend="onDragEnd(event)">
+            <div class="kcard-entreprise">${c.entreprise||'—'}</div>
+            <div class="kcard-poste" title="${c.poste||''}">${c.poste||'—'}</div>
+            ${c.ville?`<div class="kcard-date">${c.ville}</div>`:''}
+            <div class="kcard-date">${c.date_postule||''}</div>
+            <div class="kcard-actions">
+              <a href="/generateur?e=${encodeURIComponent(c.entreprise||'')}&p=${encodeURIComponent(c.poste||'')}" 
+                class="btn btn-sm btn-secondary" style="font-size:0.65rem;padding:3px 8px;">CV</a>
+              <button class="btn btn-sm btn-danger" onclick="supprimerCand(${c.id})" 
+                style="font-size:0.65rem;padding:3px 8px;">✕</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    board.appendChild(colEl);
+  });
+}
+
+function onDragStart(e, id){
+  dragId = id;
+  e.target.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+}
+function onDragEnd(e){ e.target.classList.remove('dragging'); }
+function onDragOver(e){ e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
+function onDragLeave(e){ e.currentTarget.classList.remove('drag-over'); }
+async function onDrop(e, col){
+  e.preventDefault();
+  col.classList.remove('drag-over');
+  const statut = col.dataset.statut;
+  if(dragId && statut){
+    await api('/api/kanban/move','POST',{id:dragId, statut});
+    chargerKanban();
+  }
+}
+let _kanbanDeleteId = null;
+function supprimerCand(id){
+  _kanbanDeleteId = id;
+  showModal('modal-confirm-kanban-delete');
+}
+async function confirmerSuppressionKanban(){
+  if(!_kanbanDeleteId) return;
+  hideModal('modal-confirm-kanban-delete');
+  await api('/api/candidature/'+_kanbanDeleteId,'DELETE');
+  _kanbanDeleteId = null;
+  chargerKanban();
+}
+async function ajouterCandidature(){
+  const d={
+    entreprise:document.getElementById('k-entreprise').value,
+    secteur:document.getElementById('k-secteur').value,
+    poste:document.getElementById('k-poste').value,
+    ville:document.getElementById('k-ville').value,
+    source:document.getElementById('k-source').value,
+    lien:document.getElementById('k-lien').value,
+    date_postule:new Date().toISOString().split('T')[0],
+    statut:'En cours de rédaction'
+  };
+  if(!d.entreprise||!d.poste){toast('Entreprise et poste requis','error');return;}
+  await api('/api/candidature','POST',d);
+  hideModal('modal-add');
+  chargerKanban();
+}
+
+document.addEventListener('DOMContentLoaded', chargerKanban);
+</script>
+<!-- Modal confirmation suppression kanban -->
+<div class="modal-overlay" id="modal-confirm-kanban-delete">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-title" style="color:var(--coral);">🗑 Supprimer cette candidature ?</div>
+    <p style="color:var(--text2);font-size:0.88rem;margin:12px 0 20px;">Cette action est irréversible.</p>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <button class="btn btn-secondary" onclick="hideModal('modal-confirm-kanban-delete')">Annuler</button>
+      <button class="btn" style="background:var(--coral);color:#fff;" onclick="confirmerSuppressionKanban()">Supprimer</button>
+    </div>
+  </div>
+</div>
+{% endblock %}

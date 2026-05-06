@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% set page = "cvs" %}
+{% block content %}
+<div class="page-title">Mes CV de base</div>
+<div class="page-sub">7 profils spécialisés — recommandation intelligente selon l'offre</div>
+
+<!-- Recommandation -->
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-title" style="margin-bottom:14px;">🎯 Quel CV utiliser pour cette offre ?</div>
+  <div class="form-grid">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Entreprise</label>
+        <input type="text" id="entreprise-input" placeholder="Schneider Electric, Thales...">
+      </div>
+      <div style="display:flex;align-items:flex-end;">
+        <button class="btn btn-primary" onclick="recommander()">🎯 Recommander</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Description de l'offre</label>
+      <textarea id="offre-input" placeholder="Colle ici le titre ou la description de l'offre..."></textarea>
+    </div>
+  </div>
+
+  <!-- Résultat recommandation -->
+  <div id="result-div" style="display:none;margin-top:16px;border:1px solid var(--green)33;border-radius:var(--radius);padding:16px;background:#002d1a22;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+      <div style="width:48px;height:48px;border-radius:50%;background:var(--green)22;border:2px solid var(--green);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--green);" id="result-score"></div>
+      <div>
+        <div style="font-weight:700;color:var(--text);font-size:1rem;" id="result-titre"></div>
+        <div style="font-size:0.75rem;color:var(--text3);" id="result-fichier"></div>
+      </div>
+    </div>
+    <div style="font-size:0.82rem;color:var(--text2);font-style:italic;margin-bottom:10px;" id="result-accroche"></div>
+    <div style="font-size:0.78rem;color:var(--text3);margin-bottom:10px;">
+      <span style="color:var(--purple-light);">Projets mis en avant :</span>
+      <span id="result-projets"></span>
+    </div>
+    <div id="result-adapt" style="font-size:0.8rem;background:var(--bg3);border-radius:var(--radius-sm);padding:10px;border:1px solid var(--border);"></div>
+    <div style="margin-top:10px;font-size:0.75rem;color:var(--text3);">
+      📎 Pour formulaires en ligne : <strong style="color:var(--text2);">CV_de_base_ATS.pdf</strong>
+    </div>
+  </div>
+</div>
+
+<!-- Grille des 7 CVs -->
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;">
+  {% for cv in cvs %}
+  <div class="card" style="border-top:3px solid var(--purple)44;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+      <span style="background:var(--purple)22;color:var(--purple-light);font-size:0.7rem;font-weight:700;padding:3px 10px;border-radius:20px;border:1px solid var(--purple)44;">{{ cv.code }}</span>
+      <span style="font-size:0.65rem;color:var(--text3);">{{ cv.categorie }}</span>
+    </div>
+    <div style="font-weight:700;color:var(--text);margin-bottom:4px;">{{ cv.titre }}</div>
+    <div style="font-size:0.78rem;color:var(--text2);line-height:1.5;background:var(--bg3);padding:8px;border-radius:6px;margin-bottom:10px;">{{ cv.accroche }}</div>
+    <div style="font-size:0.72rem;color:var(--text3);">
+      <span style="color:var(--text3);">🏢</span>
+      {% set entreprises = cv.entreprises_list[:5] %}
+      {{ entreprises | join(' · ') }}…
+    </div>
+    <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:4px;">
+      {% for kw in cv.mots_cles_list[:4] %}
+      <span style="background:var(--bg);border:1px solid var(--border);color:var(--text3);font-size:0.68rem;padding:2px 7px;border-radius:10px;">{{ kw }}</span>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<script>
+async function recommander() {
+  const offre = document.getElementById('offre-input').value;
+  const entreprise = document.getElementById('entreprise-input').value;
+  if (!offre && !entreprise) { toast('Colle une offre ou un nom d\'entreprise', 'error'); return; }
+
+  const btn = event.target;
+  btn.disabled = true; btn.textContent = 'Analyse...';
+
+  const data = await api('/api/cvs/recommander', 'POST', {texte_offre: offre, entreprise: entreprise});
+  btn.disabled = false; btn.textContent = '🎯 Recommander';
+
+  const rec = data.recommandation;
+  const adapt = data.adaptation;
+  if (!rec) { toast('Erreur lors de la recommandation', 'error'); return; }
+
+  document.getElementById('result-score').textContent = (rec.score || '?') + '%';
+  document.getElementById('result-titre').textContent = rec.code + ' — ' + rec.categorie;
+  document.getElementById('result-accroche').textContent = rec.accroche || '';
+  document.getElementById('result-projets').textContent = (rec.projets || []).join(' · ');
+  document.getElementById('result-fichier').textContent = rec.fichier || '';
+
+  if (adapt) {
+    let adaptHtml = adapt.necessaire
+      ? '⚠️ <strong>Adaptations conseillées :</strong><ul style="margin-top:6px;padding-left:16px;">' +
+        (adapt.points || []).map(p => '<li style="margin-bottom:3px;">' + p + '</li>').join('') + '</ul>'
+      : '✅ ' + (adapt.points && adapt.points[0] ? adapt.points[0] : 'CV bien adapté.');
+    document.getElementById('result-adapt').innerHTML = adaptHtml;
+  }
+
+  document.getElementById('result-div').style.display = 'block';
+  document.getElementById('result-div').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+</script>
+{% endblock %}

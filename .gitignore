@@ -1,0 +1,69 @@
+# ─── Environnement & secrets ──────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+*.key
+secrets.json
+
+# ─── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+venv/
+env/
+.venv/
+*.egg-info/
+dist/
+build/
+
+# ─── Base de données (données personnelles) ───────────────────────────────────
+data/alternance.db
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+
+# ─── CVs & documents personnels ───────────────────────────────────────────────
+cvs total/
+data/generated_cvs/
+*.pdf
+*.pdf.tmp
+TEST_CV_*.pdf
+
+# ─── Photos & images personnelles ─────────────────────────────────────────────
+static/photo_profil.jpg
+static/photo_profil.png
+static/image_pro*.jpg
+static/image_pro*.png
+static/image_pro*.jpeg
+
+# ─── Logos (téléchargés automatiquement au 1er lancement) ────────────────────
+data/logos/
+
+# ─── Exports & fichiers temporaires ──────────────────────────────────────────
+data/export.xlsx
+data/*.xlsx
+data/*.tmp
+data/*.csv
+data/portfolio.html
+data/portfolio_test.html
+preview_logos*.png
+preview_logos*.html
+*.png
+*.docx
+
+# ─── IDE & système ────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+
+# ─── Fichiers système Linux ───────────────────────────────────────────────────
+.fuse_hidden*
+
+# ─── Journaux ─────────────────────────────────────────────────────────────────
+*.log
+logs/

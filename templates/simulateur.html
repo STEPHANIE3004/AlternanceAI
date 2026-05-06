@@ -1,0 +1,277 @@
+{% extends "base.html" %}
+{% set page = "simulateur" %}
+{% block content %}
+<div class="page-title">Simulateur d'entretien</div>
+<div class="page-sub">Entraîne-toi avec l'IA · Questions techniques, comportementales, pièges · Feedback en temps réel</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab(this,'tab-sim')">Simulation</div>
+  <div class="tab" onclick="switchTab(this,'tab-memo')">Fiche mémo</div>
+</div>
+
+<!-- SIMULATION -->
+<div id="tab-sim">
+  <div style="display:grid;grid-template-columns:300px 1fr;gap:20px;">
+    <!-- Config -->
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <div class="card">
+        <div class="card-title" style="margin-bottom:12px;">Configuration</div>
+        <div class="form-grid">
+          <div class="form-group"><label>Entreprise</label><input id="s-entreprise" value="Thales" placeholder="Thales..."></div>
+          <div class="form-group"><label>Poste</label><input id="s-poste" value="Alternant Systèmes Embarqués" placeholder="Alternant SEA..."></div>
+          <div class="form-group"><label>Type de questions</label>
+            <select id="s-type">
+              <option value="technique">Technique (C, STM32, RTOS…)</option>
+              <option value="comportementale">Comportementale (STAR)</option>
+              <option value="motivation">Motivation & culture</option>
+              <option value="piège">Questions pièges</option>
+              <option value="mixte">Mix complet</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Difficulté</label>
+            <select id="s-difficulte">
+              <option value="facile">Débutant</option>
+              <option value="moyen" selected>Intermédiaire</option>
+              <option value="difficile">Expert</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Temps par réponse</label>
+            <select id="s-temps">
+              <option value="0">Pas de limite</option>
+              <option value="60">60 secondes</option>
+              <option value="120" selected>2 minutes</option>
+              <option value="300">5 minutes</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" onclick="demarrerSimulation()">▶ Démarrer</button>
+        </div>
+      </div>
+      <div class="card" id="score-card" style="display:none;">
+        <div class="card-title" style="margin-bottom:12px;">Score session</div>
+        <div style="text-align:center;">
+          <div style="font-size:2.5rem;font-weight:700;color:var(--purple-light);" id="score-display">—</div>
+          <div style="font-size:0.78rem;color:var(--text3);">Note moyenne / 10</div>
+        </div>
+        <div style="margin-top:12px;font-size:0.78rem;color:var(--text2);">
+          Questions : <span id="q-count">0</span><br>
+          Points forts : <span id="pts-forts" style="color:var(--green)">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Zone entretien -->
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <!-- Question -->
+      <div class="card" id="question-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <div class="card-title">Question du recruteur</div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div id="timer-display" style="font-family:'JetBrains Mono';font-size:0.9rem;color:var(--amber);display:none;"></div>
+            <span id="q-badge" class="badge badge-attente" style="display:none;"></span>
+          </div>
+        </div>
+        <div id="question-text" style="font-size:1rem;color:var(--text);line-height:1.6;min-height:60px;padding:12px;background:var(--bg);border-radius:var(--radius-sm);">
+          Configure les paramètres et clique sur "Démarrer" pour commencer l'entretien.
+        </div>
+        <div class="loading" id="loading-q" style="margin-top:12px;"><div class="spinner"></div> Le recruteur prépare une question...</div>
+      </div>
+
+      <!-- Réponse -->
+      <div class="card">
+        <div class="card-title" style="margin-bottom:12px;">Ta réponse</div>
+        <textarea id="s-reponse" placeholder="Tape ta réponse ici..." style="width:100%;min-height:120px;"></textarea>
+        <div style="display:flex;gap:10px;margin-top:12px;">
+          <button class="btn btn-primary" onclick="soumettreReponse()" id="btn-soumettre" disabled>Soumettre →</button>
+          <button class="btn btn-secondary" onclick="questionSuivante()" id="btn-suivante" style="display:none;">Question suivante ↩</button>
+          <button class="btn btn-secondary" onclick="passerQuestion()">Passer cette question</button>
+        </div>
+        <div class="loading" id="loading-eval" style="margin-top:8px;"><div class="spinner"></div> Évaluation en cours...</div>
+      </div>
+
+      <!-- Feedback -->
+      <div class="card" id="feedback-card" style="display:none;">
+        <div class="card-title" style="margin-bottom:12px;">Feedback</div>
+        <div id="feedback-content"></div>
+      </div>
+
+      <!-- Historique -->
+      <div class="card" id="historique-card" style="display:none;">
+        <div class="card-title" style="margin-bottom:12px;">Historique de la session</div>
+        <div id="historique-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FICHE MÉMO -->
+<div id="tab-memo" style="display:none;">
+  <div style="display:grid;grid-template-columns:320px 1fr;gap:20px;">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:16px;">Paramètres fiche mémo</div>
+      <div class="form-grid">
+        <div class="form-group"><label>Entreprise</label><input id="m-entreprise" placeholder="Thales..."></div>
+        <div class="form-group"><label>Poste</label><input id="m-poste" placeholder="Alternant SEA..."></div>
+        <div class="form-group"><label>Date de l'entretien</label><input type="date" id="m-date"></div>
+        <div class="form-group"><label>Contact / Recruteur</label><input id="m-contact" placeholder="Jean Martin..."></div>
+        <div class="form-group"><label>Notes / infos spéciales</label><textarea id="m-notes" placeholder="Ce que tu sais déjà sur l'entreprise..."></textarea></div>
+        <button class="btn btn-primary" onclick="genererMemo()">✦ Générer fiche mémo</button>
+        <div class="loading" id="loading-m"><div class="spinner"></div> Génération...</div>
+      </div>
+    </div>
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <div class="card-title">Fiche — à lire 30 min avant</div>
+        <button class="btn btn-secondary btn-sm" onclick="copier('memo-output')">Copier</button>
+      </div>
+      <div class="ai-output" id="memo-output" style="max-height:600px;">La fiche mémo apparaîtra ici...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+let sessionData={questions:[],reponses:[],notes:[],qCount:0,totalNote:0};
+let timerInterval=null;
+
+function switchTab(el,id){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-content, #tab-sim, #tab-memo').forEach(t=>t.style.display='none');
+  el.classList.add('active');
+  document.getElementById(id).style.display='block';
+}
+
+async function demarrerSimulation(){
+  sessionData={questions:[],reponses:[],notes:[],qCount:0,totalNote:0};
+  document.getElementById('score-card').style.display='block';
+  document.getElementById('btn-soumettre').disabled=false;
+  document.getElementById('feedback-card').style.display='none';
+  document.getElementById('btn-suivante').style.display='none';
+  document.getElementById('historique-card').style.display='none';
+  document.getElementById('historique-list').innerHTML='';
+  await nouvelleQuestion();
+}
+
+async function nouvelleQuestion(){
+  document.getElementById('loading-q').classList.add('show');
+  document.getElementById('question-text').textContent='...';
+  document.getElementById('s-reponse').value='';
+  document.getElementById('feedback-card').style.display='none';
+  document.getElementById('btn-suivante').style.display='none';
+  document.getElementById('btn-soumettre').disabled=false;
+  if(timerInterval) clearInterval(timerInterval);
+
+  const type=document.getElementById('s-type').value;
+  const types=type==='mixte'?['technique','comportementale','motivation','piège'][Math.floor(Math.random()*4)]:type;
+
+  const d=await api('/api/question-entretien','POST',{
+    entreprise:document.getElementById('s-entreprise').value,
+    poste:document.getElementById('s-poste').value,
+    type:types,
+    difficulte:document.getElementById('s-difficulte').value,
+    historique:sessionData.questions.slice(-3)
+  });
+  document.getElementById('loading-q').classList.remove('show');
+  // d.text = question générée (mode auto Gemini/Claude)
+  // d.prompt = prompt à copier (mode manuel, pas de clé API)
+  let q;
+  if(d.mode==='auto' && d.text){
+    q = d.text.trim();
+  } else if(d.mode==='manual' && d.prompt){
+    // Mode sans clé API : afficher un message d'aide
+    q = '⚠ Pas de clé IA configurée. Copie ce prompt dans Gemini ou Claude :\n\n' + d.prompt;
+    document.getElementById('btn-soumettre').disabled=true;
+  } else {
+    q = 'Parlez-moi de votre expérience en systèmes embarqués et de vos projets.';
+  }
+  document.getElementById('question-text').textContent=q;
+  sessionData.questions.push(q);
+  sessionData.qCount++;
+  document.getElementById('q-count').textContent=sessionData.qCount;
+  const badge=document.getElementById('q-badge');
+  badge.style.display='inline-block';
+  badge.textContent=`Q${sessionData.qCount} · ${types}`;
+
+  // Timer
+  const temps=parseInt(document.getElementById('s-temps').value);
+  if(temps>0){
+    const timerEl=document.getElementById('timer-display');
+    timerEl.style.display='block';
+    let remaining=temps;
+    timerEl.textContent=formatTime(remaining);
+    timerInterval=setInterval(()=>{
+      remaining--;
+      timerEl.textContent=formatTime(remaining);
+      if(remaining<=10) timerEl.style.color='var(--coral)';
+      if(remaining<=0){clearInterval(timerInterval);timerEl.style.display='none';soumettreReponse();}
+    },1000);
+  }
+}
+
+function formatTime(s){return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
+
+async function soumettreReponse(){
+  if(timerInterval) clearInterval(timerInterval);
+  document.getElementById('timer-display').style.display='none';
+  document.getElementById('timer-display').style.color='var(--amber)';
+  const reponse=document.getElementById('s-reponse').value.trim();
+  if(!reponse){toast('Tape ta réponse d\'abord !','error');return;}
+  document.getElementById('loading-eval').classList.add('show');
+  document.getElementById('btn-soumettre').disabled=true;
+  const d=await api('/api/evaluer-reponse','POST',{
+    question:sessionData.questions[sessionData.questions.length-1],
+    reponse,
+    poste:document.getElementById('s-poste').value,
+    entreprise:document.getElementById('s-entreprise').value
+  });
+  document.getElementById('loading-eval').classList.remove('show');
+  sessionData.reponses.push(reponse);
+  const note=d.note||5;
+  sessionData.notes.push(note);
+  sessionData.totalNote+=note;
+  const avg=Math.round(sessionData.totalNote/sessionData.notes.length*10)/10;
+  document.getElementById('score-display').textContent=avg+'/10';
+  const noteColor=note>=7?'var(--green)':note>=5?'var(--amber)':'var(--coral)';
+
+  const fb=document.getElementById('feedback-content');
+  fb.innerHTML=`
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+      <div style="width:52px;height:52px;border-radius:50%;border:2px solid ${noteColor};display:flex;align-items:center;justify-content:center;font-size:1.2rem;font-weight:700;color:${noteColor}">${note}/10</div>
+      <div style="font-size:0.95rem;font-weight:600;color:var(--text)">${d.verdict||''}</div>
+    </div>
+    ${d.points_positifs?.length?`<div style="margin-bottom:12px;"><div style="font-size:0.72rem;font-weight:600;color:var(--green);margin-bottom:6px;">POINTS POSITIFS</div>${d.points_positifs.map(p=>`<div style="font-size:0.82rem;color:var(--text2);padding:2px 0;">✓ ${p}</div>`).join('')}</div>`:''}
+    ${d.axes_amelioration?.length?`<div style="margin-bottom:12px;"><div style="font-size:0.72rem;font-weight:600;color:var(--amber);margin-bottom:6px;">À AMÉLIORER</div>${d.axes_amelioration.map(p=>`<div style="font-size:0.82rem;color:var(--text2);padding:2px 0;">⚡ ${p}</div>`).join('')}</div>`:''}
+    ${d.reponse_ideale?`<div style="background:var(--bg);border-left:3px solid var(--purple);padding:12px;border-radius:0 var(--radius-sm) var(--radius-sm) 0;margin-bottom:12px;font-size:0.82rem;color:var(--text2);"><div style="font-size:0.72rem;font-weight:600;color:var(--purple-light);margin-bottom:4px;">RÉPONSE IDÉALE</div>${d.reponse_ideale}</div>`:''}
+    ${d.mots_a_utiliser?.length?`<div><div style="font-size:0.72rem;font-weight:600;color:var(--teal);margin-bottom:6px;">VOCABULAIRE À UTILISER</div><div style="display:flex;flex-wrap:wrap;gap:4px;">${d.mots_a_utiliser.map(m=>`<span style="background:var(--bg3);color:var(--teal);padding:2px 8px;border-radius:4px;font-size:0.75rem;">${m}</span>`).join('')}</div></div>`:''}
+  `;
+  document.getElementById('feedback-card').style.display='block';
+  document.getElementById('btn-suivante').style.display='inline-flex';
+
+  // Historique
+  const hist=document.getElementById('historique-list');
+  hist.innerHTML+=`
+    <div style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px;margin-bottom:8px;display:flex;gap:12px;align-items:flex-start;">
+      <span style="color:${noteColor};font-weight:700;font-size:0.9rem;min-width:36px;">${note}/10</span>
+      <div style="font-size:0.8rem;color:var(--text2);">${sessionData.questions[sessionData.questions.length-1]}</div>
+    </div>`;
+  document.getElementById('historique-card').style.display='block';
+}
+
+function questionSuivante(){nouvelleQuestion();}
+function passerQuestion(){nouvelleQuestion();}
+
+async function genererMemo(){
+  document.getElementById('loading-m').classList.add('show');
+  const d=await api('/api/fiche-memo','POST',{
+    entreprise:document.getElementById('m-entreprise').value,
+    poste:document.getElementById('m-poste').value,
+    date_entretien:document.getElementById('m-date').value,
+    contact_nom:document.getElementById('m-contact').value,
+    notes:document.getElementById('m-notes').value
+  });
+  document.getElementById('loading-m').classList.remove('show');
+  // d.text = fiche générée (mode auto), d.prompt = prompt à copier (mode manuel)
+  document.getElementById('memo-output').textContent = d.text || d.prompt || 'Erreur : aucun contenu généré';
+}
+function copier(id){navigator.clipboard.writeText(document.getElementById(id).textContent).then(()=>toast('Copié !','success'));}
+document.getElementById('m-date').value=new Date().toISOString().split('T')[0];
+</script>
+{% endblock %}

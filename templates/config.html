@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% set page = "config" %}
+{% block content %}
+<div class="page-title">Configuration</div>
+<div class="page-sub">Clés API optionnelles — l'app fonctionne sans, mais l'IA sera automatique avec</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:900px;">
+
+  <!-- Statut APIs -->
+  <div class="card" style="grid-column:1/-1;">
+    <div class="card-title" style="margin-bottom:16px;">Statut actuel</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
+      <div class="stat-card">
+        <div style="font-size:1.5rem;">{% if claude_ok %}✅{% else %}❌{% endif %}</div>
+        <div class="stat-label" style="margin-top:6px;">Claude API</div>
+        <div style="font-size:0.72rem;color:{% if claude_ok %}var(--green){% else %}var(--text3){% endif %};margin-top:4px;">{% if claude_ok %}Connectée{% else %}Non configurée{% endif %}</div>
+      </div>
+      <div class="stat-card">
+        <div style="font-size:1.5rem;">{% if gemini_ok %}✅{% else %}❌{% endif %}</div>
+        <div class="stat-label" style="margin-top:6px;">Gemini API</div>
+        <div style="font-size:0.72rem;color:{% if gemini_ok %}var(--green){% else %}var(--text3){% endif %};margin-top:4px;">{% if gemini_ok %}Connectée{% else %}Non configurée{% endif %}</div>
+      </div>
+      <div class="stat-card">
+        <div style="font-size:1.5rem;">{% if ft_ok %}✅{% else %}❌{% endif %}</div>
+        <div class="stat-label" style="margin-top:6px;">France Travail API</div>
+        <div style="font-size:0.72rem;color:{% if ft_ok %}var(--green){% else %}var(--text3){% endif %};margin-top:4px;">{% if ft_ok %}Connectée{% else %}Non configurée{% endif %}</div>
+      </div>
+    </div>
+    {% if not gemini_ok and not claude_ok %}
+    <div class="alert alert-warning" style="margin-top:16px;">
+      ⚡ Sans clé API, l'app génère les <strong>prompts à copier-coller</strong> dans Claude.ai ou Gemini. Configure une clé pour tout automatiser.
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Claude API -->
+  <div class="card">
+    <div class="card-title" style="margin-bottom:16px;">Claude API (Anthropic)</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Clé API Claude</label>
+        <input type="password" id="claude-key" placeholder="sk-ant-api03-...">
+        <span style="font-size:0.72rem;color:var(--text3);margin-top:4px;">Obtenir sur <a href="https://console.anthropic.com" target="_blank" style="color:var(--purple-light);">console.anthropic.com</a></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gemini API -->
+  <div class="card">
+    <div class="card-title" style="margin-bottom:16px;">Gemini API (Google) — Gratuite</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Clé API Gemini</label>
+        <input type="password" id="gemini-key" placeholder="AIzaSy...">
+        <span style="font-size:0.72rem;color:var(--text3);margin-top:4px;">Gratuit sur <a href="https://aistudio.google.com" target="_blank" style="color:var(--purple-light);">aistudio.google.com</a></span>
+      </div>
+    </div>
+    <div style="margin-top:12px;display:flex;align-items:center;gap:12px;">
+      <button class="btn btn-secondary btn-sm" onclick="testerGemini()" id="btn-test-gemini">⚡ Tester la clé</button>
+      <div id="gemini-test-result" style="font-size:0.82rem;"></div>
+    </div>
+  </div>
+
+  <!-- France Travail -->
+  <div class="card" style="grid-column:1/-1;">
+    <div class="card-title" style="margin-bottom:16px;">France Travail API (Scraping offres officielles)</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <div class="form-group">
+        <label>Client ID</label>
+        <input type="text" id="ft-id" placeholder="PAR_alternanceai_...">
+      </div>
+      <div class="form-group">
+        <label>Client Secret</label>
+        <input type="password" id="ft-secret" placeholder="xxxxx...">
+      </div>
+    </div>
+    <div style="font-size:0.72rem;color:var(--text3);margin-top:8px;">
+      Créer une application sur <a href="https://francetravail.io" target="_blank" style="color:var(--purple-light);">francetravail.io</a> → API "Offres d'emploi v2" — scope <code>api_offresdemploiv2</code>
+    </div>
+  </div>
+
+</div>
+
+<div style="margin-top:20px;max-width:900px;display:flex;gap:12px;align-items:center;">
+  <button class="btn btn-primary" onclick="sauvegarder()">💾 Sauvegarder la configuration</button>
+  <div id="save-status" style="font-size:0.82rem;color:var(--text3);"></div>
+</div>
+
+<!-- Mode de fonctionnement -->
+<div class="card" style="margin-top:24px;max-width:900px;">
+  <div class="card-title" style="margin-bottom:16px;">Modes de fonctionnement</div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;font-size:0.82rem;">
+    <div style="padding:14px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);">
+      <div style="font-weight:600;color:var(--text);margin-bottom:8px;">Mode 1 — Prompt manuel</div>
+      <div style="color:var(--text3);line-height:1.6;">Sans clé API. L'app génère le prompt, tu le colles dans <strong style="color:var(--text2)">Claude.ai</strong> ou <strong style="color:var(--text2)">Gemini</strong>, tu colles la réponse.</div>
+    </div>
+    <div style="padding:14px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);">
+      <div style="font-weight:600;color:var(--text);margin-bottom:8px;">Mode 2 — API automatique ⭐</div>
+      <div style="color:var(--text3);line-height:1.6;">Avec clé Gemini (gratuit) ou Claude. Génération directe CV, LM, analyse, veille. Tout en un clic.</div>
+    </div>
+    <div style="padding:14px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);">
+      <div style="font-weight:600;color:var(--text);margin-bottom:8px;">Mode 3 — MCP Claude Desktop</div>
+      <div style="color:var(--text3);line-height:1.6;">Branche l'app sur Claude Desktop via MCP. Tu parles à Claude en français, il agit directement dans l'app.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function testerGemini(){
+  const key = document.getElementById('gemini-key').value.trim();
+  const btn = document.getElementById('btn-test-gemini');
+  const result = document.getElementById('gemini-test-result');
+  btn.disabled = true;
+  btn.textContent = '⏳ Test en cours...';
+  result.textContent = '';
+  result.style.color = 'var(--text3)';
+  try {
+    const d = await api('/api/test-gemini', 'POST', {key});
+    if(d.ok){
+      result.style.color = 'var(--green)';
+      result.textContent = d.message;
+    } else {
+      result.style.color = 'var(--coral)';
+      result.textContent = d.message;
+    }
+  } catch(e) {
+    result.style.color = 'var(--coral)';
+    result.textContent = 'Erreur réseau : ' + e.message;
+  }
+  btn.disabled = false;
+  btn.textContent = '⚡ Tester la clé';
+}
+
+async function sauvegarder(){
+  const payload={};
+  const ck=document.getElementById('claude-key').value.trim();
+  const gk=document.getElementById('gemini-key').value.trim();
+  const fi=document.getElementById('ft-id').value.trim();
+  const fs=document.getElementById('ft-secret').value.trim();
+  if(ck) payload.claude_key=ck;
+  if(gk) payload.gemini_key=gk;
+  if(fi) payload.ft_client_id=fi;
+  if(fs) payload.ft_client_secret=fs;
+  if(!Object.keys(payload).length){
+    document.getElementById('save-status').textContent='Aucune valeur saisie.';
+    return;
+  }
+  const status=document.getElementById('save-status');
+  status.textContent='Sauvegarde...';
+  const d=await api('/api/save-config','POST',payload);
+  if(d.success){
+    status.style.color='var(--green)';
+    status.textContent=`✓ Sauvegardé — Claude: ${d.claude?'✓':'✗'} | Gemini: ${d.gemini?'✓':'✗'} | FT: ${d.ft?'✓':'✗'}`;
+    setTimeout(()=>location.reload(),1500);
+  } else {
+    status.style.color='var(--coral)';
+    status.textContent='Erreur lors de la sauvegarde';
+  }
+}
+</script>
+{% endblock %}

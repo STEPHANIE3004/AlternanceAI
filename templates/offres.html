@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+{% set page = "offres" %}
+{% block content %}
+<div class="page-title">Recherche d'offres réelles</div>
+<div class="page-sub">Scraping en temps réel — Indeed · WTTJ · Hellowork · France Travail · Alternance.info · Sites officiels entreprises</div>
+
+<!-- Barre de recherche -->
+<div class="card" style="margin-bottom:20px;">
+  <div style="display:grid;grid-template-columns:1fr 1fr auto auto;gap:12px;align-items:end;">
+    <div class="form-group">
+      <label>Mots-clés</label>
+      <input id="q-mots" value="systèmes embarqués alternance" placeholder="embarqué, RTOS, STM32...">
+    </div>
+    <div class="form-group">
+      <label>Localisation</label>
+      <input id="q-ville" value="Île-de-France" placeholder="Paris, Massy, Montrouge...">
+    </div>
+    <div class="form-group">
+      <label>Filtrer source</label>
+      <select id="q-source">
+        <option value="">Toutes les sources</option>
+        <option>Indeed</option>
+        <option>Welcome to the Jungle</option>
+        <option>Hellowork</option>
+        <option>France Travail</option>
+        <option>Alternance.info</option>
+        <option>La Bonne Alternance (Gouv)</option>
+        <option value="Site officiel">Sites officiels entreprises</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" onclick="lancerRecherche()" id="btn-search" style="height:36px;">
+      Rechercher
+    </button>
+  </div>
+
+  <!-- Recherches rapides -->
+  <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;">
+    <span style="font-size:0.75rem;color:var(--text3);align-self:center;">Rapide :</span>
+    <button class="btn btn-sm btn-secondary" onclick="setQ('systèmes embarqués alternance')">Systèmes embarqués</button>
+    <button class="btn btn-sm btn-secondary" onclick="setQ('développement logiciel embarqué alternance')">Dev logiciel embarqué</button>
+    <button class="btn btn-sm btn-secondary" onclick="setQ('STM32 alternance')">STM32</button>
+    <button class="btn btn-sm btn-secondary" onclick="setQ('RTOS temps réel alternance')">RTOS / Temps réel</button>
+    <button class="btn btn-sm btn-secondary" onclick="setQ('électronique embarquée alternance')">Électronique embarquée</button>
+    <button class="btn btn-sm btn-secondary" onclick="setQ('robotique autonome alternance')">Robotique / Autonome</button>
+    <button class="btn btn-sm btn-secondary" onclick="setQ('défense embarqué alternance')">Défense</button>
+    <button class="btn btn-sm btn-secondary" onclick="setQ('aéronautique avionique alternance')">Aéronautique / Avionique</button>
+  </div>
+</div>
+
+<!-- État de chargement -->
+<div id="loading-zone" style="display:none;">
+  <div style="display:flex;align-items:center;gap:12px;padding:20px 0;color:var(--text2);">
+    <div class="spinner"></div>
+    <div>
+      <div style="font-size:0.9rem;font-weight:500;">Scraping en cours...</div>
+      <div id="loading-detail" style="font-size:0.78rem;color:var(--text3);margin-top:2px;">Indeed · WTTJ · Hellowork · France Travail · Sites entreprises</div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;">
+    <div class="source-pill" data-src="Indeed">Indeed</div>
+    <div class="source-pill" data-src="WTTJ">WTTJ</div>
+    <div class="source-pill" data-src="Hellowork">Hellowork</div>
+    <div class="source-pill" data-src="France Travail">France Travail</div>
+    <div class="source-pill" data-src="Alternance.info">Alt.info</div>
+    <div class="source-pill" data-src="Gouv">La Bonne Alt.</div>
+    <div class="source-pill" data-src="Entreprises">Sites offic.</div>
+  </div>
+</div>
+
+<!-- Résultats -->
+<div id="results-zone" style="display:none;">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+    <div>
+      <span id="count-label" style="font-weight:600;color:var(--text);"></span>
+      <span id="count-sub" style="font-size:0.8rem;color:var(--text3);margin-left:8px;"></span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span style="font-size:0.78rem;color:var(--text3);">Trier par :</span>
+      <select id="sort-by" onchange="afficherOffres()" style="font-size:0.78rem;padding:4px 8px;">
+        <option value="score">Score ↓ (pertinence)</option>
+        <option value="source">Source</option>
+        <option value="entreprise">Entreprise</option>
+        <option value="date">Date</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Filtres sources actifs -->
+  <div id="sources-actives" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;"></div>
+
+  <!-- Liste offres -->
+  <div id="offres-list"></div>
+</div>
+
+<!-- Vide initial -->
+<div id="empty-zone" style="display:none;text-align:center;padding:48px;color:var(--text3);">
+  <div style="font-size:2.5rem;margin-bottom:12px;">🔍</div>
+  <div style="font-size:1rem;color:var(--text2);margin-bottom:8px;">Lance une recherche pour trouver des offres réelles.</div>
+  <div style="font-size:0.8rem;margin-top:8px;">Le scraping peut prendre 15-30 secondes selon les sources.</div>
+  <div style="margin-top:20px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
+    <button class="btn btn-sm btn-secondary" onclick="setQ('systèmes embarqués alternance');lancerRecherche()">🚀 Essayer : Embarqué</button>
+    <button class="btn btn-sm btn-secondary" onclick="setQ('STM32 alternance');lancerRecherche()">🚀 Essayer : STM32</button>
+    <button class="btn btn-sm btn-secondary" onclick="setQ('défense alternance ingénieur');lancerRecherche()">🚀 Essayer : Défense</button>
+  </div>
+</div>
+
+<!-- Aucun résultat après recherche -->
+<div id="no-result-zone" style="display:none;text-align:center;padding:48px;color:var(--text3);">
+  <div style="font-size:2.5rem;margin-bottom:12px;">😕</div>
+  <div style="font-size:1rem;color:var(--text2);margin-bottom:8px;">Aucune offre trouvée pour cette recherche.</div>
+  <div style="font-size:0.8rem;margin-top:4px;">Essaie des mots-clés plus généraux ou une autre localisation.</div>
+  <div style="margin-top:16px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
+    <button class="btn btn-sm btn-secondary" onclick="document.getElementById('q-ville').value='France';lancerRecherche()">🌍 Élargir à toute la France</button>
+    <button class="btn btn-sm btn-secondary" onclick="setQ('alternance ingénieur');lancerRecherche()">🔄 Recherche plus large</button>
+  </div>
+</div>
+
+<!-- Erreur réseau -->
+<div id="error-zone" style="display:none;text-align:center;padding:48px;color:var(--text3);">
+  <div style="font-size:2.5rem;margin-bottom:12px;">⚠️</div>
+  <div style="font-size:1rem;color:var(--coral);margin-bottom:8px;">Erreur lors du scraping.</div>
+  <div id="error-detail" style="font-size:0.8rem;margin-top:4px;color:var(--text3);"></div>
+  <button class="btn btn-sm btn-primary" style="margin-top:16px;" onclick="lancerRecherche()">↻ Réessayer</button>
+</div>
+
+<style>
+.source-pill{padding:5px 10px;border-radius:20px;font-size:0.72rem;font-weight:500;background:var(--bg3);color:var(--text3);border:1px solid var(--border);text-align:center;transition:all .3s;}
+.source-pill.done{background:#002d1a;color:var(--green);border-color:var(--green)33;}
+.source-pill.loading{background:#1a1a2e;color:var(--purple-light);border-color:var(--purple)33;}
+.offre-row{background:var(--card-bg);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:8px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:start;transition:border-color .15s;}
+.offre-row:hover{border-color:var(--border2);}
+.offre-row.search-link{opacity:0.7;border-style:dashed;}
+.source-badge{font-size:0.68rem;font-weight:500;padding:2px 8px;border-radius:20px;background:var(--bg3);color:var(--text3);border:1px solid var(--border);}
+</style>
+
+<script>
+let allOffres = [];
+let sourceCounts = {};
+
+function setQ(val){ document.getElementById('q-mots').value=val; }
+
+async function lancerRecherche(){
+  const mots = document.getElementById('q-mots').value.trim();
+  const ville = document.getElementById('q-ville').value.trim();
+  if(!mots){ toast('Saisis des mots-clés','error'); return; }
+
+  // UI loading
+  document.getElementById('loading-zone').style.display='block';
+  document.getElementById('results-zone').style.display='none';
+  document.getElementById('empty-zone').style.display='none';
+  document.getElementById('btn-search').disabled=true;
+  document.getElementById('btn-search').textContent='Scraping...';
+
+  // Animate pills
+  document.querySelectorAll('.source-pill').forEach((p,i)=>{
+    setTimeout(()=>p.classList.add('loading'),i*400);
+  });
+
+  function hideAllZones(){
+    ['loading-zone','results-zone','empty-zone','no-result-zone','error-zone'].forEach(id=>{
+      document.getElementById(id).style.display='none';
+    });
+  }
+
+  try {
+    const data = await api('/api/rechercher-offres','POST',{mots_cles:mots, ville:ville});
+    const scored = await api('/api/scorer-offres-batch','POST',{offres: data.offres||[]});
+    allOffres = scored.offres || data.offres || [];
+    sourceCounts = {};
+    allOffres.forEach(o=>{ sourceCounts[o.source] = (sourceCounts[o.source]||0)+1; });
+
+    document.querySelectorAll('.source-pill').forEach(p=>{ p.classList.remove('loading'); p.classList.add('done'); });
+
+    setTimeout(()=>{
+      hideAllZones();
+      document.getElementById('btn-search').disabled=false;
+      document.getElementById('btn-search').textContent='Rechercher';
+      if(allOffres.length===0){
+        document.getElementById('no-result-zone').style.display='block';
+      } else {
+        document.getElementById('results-zone').style.display='block';
+        afficherOffres();
+      }
+    }, 600);
+
+  } catch(e) {
+    hideAllZones();
+    document.getElementById('error-zone').style.display='block';
+    document.getElementById('error-detail').textContent = e.message || 'Vérifiez votre connexion et réessayez.';
+    document.getElementById('btn-search').disabled=false;
+    document.getElementById('btn-search').textContent='Rechercher';
+    toast('Erreur scraping : ' + (e.message||'inconnue'), 'error', 5000);
+  }
+}
+
+function afficherOffres(){
+  const filterSrc = document.getElementById('q-source').value;
+  const sortBy = document.getElementById('sort-by').value;
+
+  let offres = [...allOffres];
+
+  // Filtre source
+  if(filterSrc){
+    offres = offres.filter(o => o.source.includes(filterSrc));
+  }
+
+  // Tri
+  if(sortBy==='score') offres.sort((a,b)=>(b.score_match||0)-(a.score_match||0));
+  else if(sortBy==='entreprise') offres.sort((a,b)=>a.entreprise.localeCompare(b.entreprise));
+  else if(sortBy==='date') offres.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  else offres.sort((a,b)=>a.source.localeCompare(b.source));
+
+  // Compteurs
+  const total = allOffres.length;
+  const affiche = offres.length;
+  document.getElementById('count-label').textContent = `${affiche} offre${affiche>1?'s':''} trouvée${affiche>1?'s':''}`;
+  document.getElementById('count-sub').textContent = total!==affiche ? `(${total} au total, filtrées)` : `sur ${Object.keys(sourceCounts).length} source${Object.keys(sourceCounts).length>1?'s':''}`;
+
+  // Source pills actives
+  const srcZone = document.getElementById('sources-actives');
+  srcZone.innerHTML = Object.entries(sourceCounts).map(([src,n])=>`
+    <span style="font-size:0.72rem;padding:3px 10px;border-radius:20px;background:var(--bg3);color:var(--text2);border:1px solid var(--border);cursor:pointer;"
+      onclick="document.getElementById('q-source').value='${src.includes('Site')?"Site officiel":src}';afficherOffres()">
+      ${src} <b style="color:var(--purple-light)">${n}</b>
+    </span>
+  `).join('');
+
+  // Affichage offres
+  const list = document.getElementById('offres-list');
+  if(offres.length===0){
+    list.innerHTML='<div style="text-align:center;color:var(--text3);padding:24px;">Aucune offre pour ce filtre.</div>';
+    return;
+  }
+
+  list.innerHTML = offres.map((o,i) => `
+    <div class="offre-row ${o.is_search_link?'search-link':''}">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <span class="source-badge">${o.source}</span>
+          ${o.is_search_link?'<span style="font-size:0.68rem;color:var(--amber);">🔗 lien de recherche</span>':''}
+          ${o.date?`<span style="font-size:0.7rem;color:var(--text3);font-family:\'JetBrains Mono\';">${o.date}</span>`:''}
+        </div>
+        <div style="font-weight:600;font-size:0.95rem;color:var(--text);margin-bottom:4px;">${o.titre||'—'}</div>
+        <div style="font-size:0.82rem;color:var(--text2);">${o.entreprise||'—'} ${o.ville?'· '+o.ville:''}</div>
+        ${o.lien?`<div style="margin-top:6px;font-size:0.75rem;font-family:'JetBrains Mono';color:var(--text3);word-break:break-all;">${o.lien.substring(0,80)}${o.lien.length>80?'...':''}</div>`:''}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+        ${o.lien?`<a href="${o.lien}" target="_blank" class="btn btn-primary btn-sm" style="text-decoration:none;white-space:nowrap;">Voir l'offre →</a>`:''}
+        <button class="btn btn-sm btn-secondary" onclick="ajouterAuTracker(${i})">+ Tracker</button>
+      </div>
+    </div>
+  `).join('');
+
+  // Stocker les offres filtrées pour ajout au tracker
+  window._offresAffichees = offres;
+}
+
+async function ajouterAuTracker(i){
+  const o = window._offresAffichees[i];
+  if(!o) return;
+  const d = {
+    entreprise: o.entreprise==='—'?'À renseigner':o.entreprise,
+    poste: o.titre,
+    ville: o.ville||'',
+    source: o.source,
+    lien: o.lien||'',
+    date_postule: new Date().toISOString().split('T')[0],
+    statut: 'En cours de rédaction',
+    notes: `Trouvée via scraping — ${o.source}`
+  };
+  const r = await api('/api/candidature','POST',d);
+  if(r.success){
+    const btn = document.querySelectorAll('.offre-row')[i]?.querySelector('button:last-child');
+    if(btn){ btn.textContent='✓ Ajouté'; btn.disabled=true; btn.style.color='var(--green)'; }
+  }
+}
+
+document.getElementById('q-source').addEventListener('change', afficherOffres);
+
+// Afficher l'état vide initial au chargement
+document.addEventListener('DOMContentLoaded', ()=> document.getElementById('empty-zone').style.display='block');
+</script>
+{% endblock %}

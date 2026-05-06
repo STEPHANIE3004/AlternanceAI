@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% set page = "portfolio" %}
+{% block content %}
+<div class="page-title">Mon Portfolio</div>
+<div class="page-sub">Vitrine publique de tes projets et compétences</div>
+
+<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 20px;text-align:center;">
+  <div style="font-size:4rem;margin-bottom:20px;">🚀</div>
+  <div style="font-size:1.2rem;font-weight:600;color:var(--text);margin-bottom:10px;">
+    Portfolio pas encore généré
+  </div>
+  <div style="font-size:0.88rem;color:var(--text2);max-width:480px;line-height:1.7;margin-bottom:32px;">
+    Ton portfolio est une page HTML publique générée automatiquement à partir de ton profil et tes projets.
+    Il suffit de le générer une première fois pour qu'il soit disponible ici.
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:12px;align-items:center;margin-bottom:40px;">
+    <div style="display:flex;align-items:center;gap:12px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:14px 20px;width:380px;">
+      <div style="font-size:1.4rem;">1️⃣</div>
+      <div style="text-align:left;">
+        <div style="font-size:0.85rem;font-weight:600;color:var(--text);">Complète ton profil</div>
+        <div style="font-size:0.78rem;color:var(--text3);">Ajoute tes infos, compétences et projets</div>
+      </div>
+      <a href="/profil" class="btn btn-secondary btn-sm" style="margin-left:auto;white-space:nowrap;">→ Profil</a>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:14px 20px;width:380px;">
+      <div style="font-size:1.4rem;">2️⃣</div>
+      <div style="text-align:left;">
+        <div style="font-size:0.85rem;font-weight:600;color:var(--text);">Génère le portfolio</div>
+        <div style="font-size:0.78rem;color:var(--text3);">Via le Générateur CV/LM → section Portfolio</div>
+      </div>
+      <a href="/generateur" class="btn btn-secondary btn-sm" style="margin-left:auto;white-space:nowrap;">→ Générateur</a>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:14px 20px;width:380px;">
+      <div style="font-size:1.4rem;">3️⃣</div>
+      <div style="text-align:left;">
+        <div style="font-size:0.85rem;font-weight:600;color:var(--text);">Reviens ici</div>
+        <div style="font-size:0.78rem;color:var(--text3);">Ton portfolio sera visible et partageable</div>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn btn-primary" onclick="genererMaintenant()" id="btn-gen-portfolio">
+    ✦ Générer mon portfolio maintenant
+  </button>
+  <div id="gen-status" style="margin-top:12px;font-size:0.82rem;color:var(--text3);"></div>
+</div>
+
+<script>
+async function genererMaintenant(){
+  const btn = document.getElementById('btn-gen-portfolio');
+  const status = document.getElementById('gen-status');
+  btn.disabled = true;
+  btn.textContent = '⏳ Génération en cours...';
+  status.textContent = 'Gemini construit ton portfolio à partir de tes projets...';
+  try {
+    const data = await api('/api/generer-portfolio', 'POST', {secteur: 'Systèmes Embarqués'});
+    if(data.success || data.url){
+      status.style.color = 'var(--green)';
+      status.textContent = '✓ Portfolio généré ! Rechargement...';
+      setTimeout(() => location.reload(), 1200);
+    } else if(data.mode === 'manual') {
+      status.style.color = 'var(--amber)';
+      status.textContent = 'Mode manuel — va dans Générateur → Portfolio pour finaliser.';
+      btn.disabled = false;
+      btn.textContent = '✦ Générer mon portfolio maintenant';
+    } else {
+      status.style.color = 'var(--coral)';
+      status.textContent = 'Erreur : ' + (data.error || 'inconnue');
+      btn.disabled = false;
+      btn.textContent = '✦ Réessayer';
+    }
+  } catch(e) {
+    status.style.color = 'var(--coral)';
+    status.textContent = 'Erreur réseau : ' + e.message;
+    btn.disabled = false;
+    btn.textContent = '✦ Réessayer';
+  }
+}
+</script>
+{% endblock %}

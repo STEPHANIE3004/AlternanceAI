@@ -1,0 +1,921 @@
+{% extends "base.html" %}
+{% set page = "generateur" %}
+{% block content %}
+<div class="page-title">Générateur IA — CV & Lettre de Motivation</div>
+<div class="page-sub">
+  {% if claude_ok or gemini_ok %}
+    ✅ IA connectée — Génération automatique activée
+  {% else %}
+    ⚡ Mode manuel — Les prompts sont générés pour Claude.ai ou Gemini
+  {% endif %}
+</div>
+
+<!-- TABS -->
+<div class="tabs" style="margin-bottom:0;">
+  <div class="tab active" onclick="switchTab('cv-perso',this)">📄 CV Personnalisé</div>
+  <div class="tab" onclick="switchTab('outils',this)">🛠 Outils IA</div>
+  <div class="tab" onclick="switchTab('lm-seule',this)">✉ LM seule</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     TAB 1 : WORKFLOW CV PERSONNALISÉ (4 ÉTAPES)
+════════════════════════════════════════════════════════════════ -->
+<div id="tab-cv-perso" class="tab-content" style="padding-top:24px;">
+
+  <!-- STEPPER -->
+  <div id="stepper" style="display:flex;align-items:center;gap:0;margin-bottom:28px;max-width:860px;">
+    <div class="step-item active" id="step-indicator-1">
+      <div class="step-circle">1</div>
+      <div class="step-label">Offre</div>
+    </div>
+    <div class="step-line" id="step-line-1"></div>
+    <div class="step-item" id="step-indicator-2">
+      <div class="step-circle">2</div>
+      <div class="step-label">Recommandation</div>
+    </div>
+    <div class="step-line" id="step-line-2"></div>
+    <div class="step-item" id="step-indicator-3">
+      <div class="step-circle">3</div>
+      <div class="step-label">Modifications</div>
+    </div>
+    <div class="step-line" id="step-line-3"></div>
+    <div class="step-item" id="step-indicator-4">
+      <div class="step-circle">4</div>
+      <div class="step-label">Téléchargement</div>
+    </div>
+  </div>
+
+  <!-- ── ÉTAPE 1 : SAISIE OFFRE ── -->
+  <div id="etape-1" class="card" style="max-width:860px;">
+    <div style="font-size:1rem;font-weight:700;color:var(--text);margin-bottom:16px;">
+      📋 Étape 1 — Informations sur l'offre
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Entreprise *</label>
+          <input type="text" id="cv-entreprise" placeholder="ex : Thales, Safran, Valeo…">
+        </div>
+        <div class="form-group">
+          <label>Poste *</label>
+          <input type="text" id="cv-poste" placeholder="ex : Ingénieur systèmes embarqués alternance">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Localisation de l'offre</label>
+          <input type="text" id="cv-localisation" placeholder="ex : Massy (91), Bordeaux, France entière…">
+        </div>
+        <div class="form-group">
+          <label>Secteur</label>
+          <input type="text" id="cv-secteur" placeholder="ex : Défense, Aéronautique, Automobile…">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Description de l'offre (colle le texte ici)</label>
+        <textarea id="cv-description" rows="6" placeholder="Colle ici la description complète de l'offre…"></textarea>
+      </div>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:12px;align-items:center;">
+      <button class="btn btn-primary" onclick="analyserOffre()" id="btn-analyser">
+        ✦ Analyser l'offre &amp; choisir le CV
+      </button>
+      <div id="loading-analyse" class="loading"><div class="spinner"></div> Analyse en cours…</div>
+    </div>
+  </div>
+
+  <!-- ── ÉTAPE 2 : RECOMMANDATION ── -->
+  <div id="etape-2" style="display:none;max-width:860px;margin-top:20px;">
+    <div class="card" id="reco-card">
+      <div style="font-size:1rem;font-weight:700;color:var(--text);margin-bottom:16px;">
+        🎯 Étape 2 — CV recommandé
+      </div>
+
+      <!-- CV choisi + score -->
+      <div style="display:grid;grid-template-columns:auto 1fr auto;gap:20px;align-items:start;margin-bottom:20px;">
+        <div id="cv-badge-reco" style="background:var(--purple);color:#fff;border-radius:12px;padding:16px 20px;text-align:center;min-width:90px;">
+          <div style="font-size:1.6rem;font-weight:700;" id="reco-cv-code">CV1</div>
+          <div style="font-size:0.72rem;opacity:0.8;margin-top:4px;">Sélectionné</div>
+        </div>
+        <div>
+          <div style="font-size:1rem;font-weight:600;color:var(--text);margin-bottom:6px;" id="reco-categorie">—</div>
+          <div style="font-size:0.82rem;color:var(--text2);line-height:1.6;" id="reco-justification">—</div>
+          <div style="margin-top:10px;">
+            <span id="reco-kw-container"></span>
+          </div>
+        </div>
+        <div style="text-align:center;">
+          <div id="reco-score-ring" class="score-ring" style="background:conic-gradient(var(--teal) 0deg, var(--bg3) 0deg);margin:0 auto 6px;">
+            <span id="reco-score-val" style="font-size:1rem;font-weight:700;">—%</span>
+          </div>
+          <div style="font-size:0.72rem;color:var(--text3);">Match offre</div>
+        </div>
+      </div>
+
+      <!-- Tous les CVs scorés -->
+      <div style="margin-bottom:16px;">
+        <div style="font-size:0.72rem;font-weight:600;color:var(--text3);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:10px;">Scores de tous les CVs</div>
+        <div id="all-cv-scores" style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;"></div>
+      </div>
+
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="validerReco()">
+          ✓ Valider ce CV
+        </button>
+        <button class="btn btn-secondary" onclick="changerCV()">
+          ↻ Choisir un autre CV
+        </button>
+        <button class="btn btn-secondary btn-sm" onclick="retourEtape1()">← Modifier l'offre</button>
+      </div>
+
+      <!-- Sélecteur de CV alternatif (caché par défaut) -->
+      <div id="cv-selector" style="display:none;margin-top:16px;padding:16px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);">
+        <div style="font-size:0.82rem;color:var(--text2);margin-bottom:10px;">Choisir un CV manuellement :</div>
+        <div id="cv-selector-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── ÉTAPE 3 : MODIFICATIONS ── -->
+  <div id="etape-3" style="display:none;max-width:860px;margin-top:20px;">
+    <div class="card">
+      <div style="font-size:1rem;font-weight:700;color:var(--text);margin-bottom:16px;">
+        ✏️ Étape 3 — Modifications qui seront apportées
+      </div>
+
+      <div id="modifs-list" style="display:grid;gap:10px;margin-bottom:20px;"></div>
+
+      <!-- Titre reformulé -->
+      <div style="padding:14px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);margin-bottom:16px;">
+        <div style="font-size:0.72rem;font-weight:600;color:var(--text3);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:8px;">Titre reformulé</div>
+        <div style="display:flex;gap:8px;align-items:start;">
+          <input type="text" id="nouveau-titre" style="flex:1;" placeholder="Titre adapté au poste…">
+          <button class="btn btn-secondary btn-sm" onclick="reformulerTitre()" id="btn-reformuler">
+            ✦ Reformuler
+          </button>
+        </div>
+        <div id="loading-titre" class="loading" style="margin-top:6px;"><div class="spinner"></div> Reformulation…</div>
+        <div style="font-size:0.72rem;color:var(--text3);margin-top:6px;" id="titre-hint"></div>
+      </div>
+
+      <!-- Taille logo -->
+      <div style="padding:14px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);margin-bottom:20px;">
+        <div style="font-size:0.72rem;font-weight:600;color:var(--text3);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:8px;">
+          Taille du logo entreprise
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <input type="range" id="logo-taille" min="30" max="80" value="55" oninput="updateLogoTaille(this.value)" style="flex:1;accent-color:var(--purple);">
+          <span id="logo-taille-val" style="font-size:0.83rem;color:var(--text);min-width:50px;">55 px</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:0.7rem;color:var(--text3);margin-top:4px;">
+          <span>Petit (30px)</span><span>Moyen (55px)</span><span>Grand (80px)</span>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="genererCV()" id="btn-generer">
+          🚀 Générer le CV personnalisé
+        </button>
+        <div id="loading-gen" class="loading"><div class="spinner"></div> Génération du PDF…</div>
+        <button class="btn btn-secondary btn-sm" onclick="retourEtape2()">← Retour</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── ÉTAPE 4 : TÉLÉCHARGEMENT ── -->
+  <div id="etape-4" style="display:none;max-width:860px;margin-top:20px;">
+    <div class="card">
+      <div style="font-size:1rem;font-weight:700;color:var(--text);margin-bottom:6px;">
+        🎉 Étape 4 — Documents prêts !
+      </div>
+      <div style="font-size:0.82rem;color:var(--text2);margin-bottom:20px;" id="resume-candidature">—</div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;">
+        <!-- CV -->
+        <div style="padding:20px;background:var(--bg3);border-radius:10px;border:1px solid var(--border);text-align:center;">
+          <div style="font-size:2rem;margin-bottom:8px;">📄</div>
+          <div style="font-weight:600;color:var(--text);margin-bottom:4px;">CV Personnalisé</div>
+          <div style="font-size:0.78rem;color:var(--text3);margin-bottom:14px;" id="cv-filename-display">—</div>
+          <button class="btn btn-primary" onclick="telechargerFichier('cv')">⬇ Télécharger le CV</button>
+        </div>
+        <!-- LM -->
+        <div style="padding:20px;background:var(--bg3);border-radius:10px;border:1px solid var(--border);text-align:center;">
+          <div style="font-size:2rem;margin-bottom:8px;">✉️</div>
+          <div style="font-weight:600;color:var(--text);margin-bottom:4px;">Lettre de Motivation</div>
+          <div style="font-size:0.78rem;color:var(--text3);margin-bottom:14px;" id="lm-filename-display">Non générée</div>
+          <button class="btn btn-primary" onclick="genererLM()" id="btn-gen-lm">✦ Générer la LM</button>
+          <button class="btn btn-secondary" onclick="telechargerFichier('lm')" id="btn-dl-lm" style="display:none;margin-top:8px;">⬇ Télécharger la LM</button>
+        </div>
+      </div>
+
+      <div id="lm-loading" class="loading" style="margin-bottom:12px;"><div class="spinner"></div> Génération de la lettre…</div>
+
+      <div id="lm-manual-zone" style="display:none;margin-bottom:16px;">
+        <div class="alert alert-warning">
+          ⚡ Aucune clé API — copie ce prompt dans Claude.ai ou Gemini puis colle la réponse ci-dessous
+        </div>
+        <div class="ai-output" id="lm-prompt-text" style="margin-bottom:10px;"></div>
+        <button class="btn btn-secondary btn-sm" onclick="copyText(document.getElementById('lm-prompt-text').textContent)">📋 Copier le prompt</button>
+        <div style="margin-top:12px;">
+          <label>Colle la réponse ici :</label>
+          <textarea id="lm-texte-colle" rows="8" style="margin-top:6px;" placeholder="Colle ici le texte de la LM généré par Claude…"></textarea>
+          <button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="genererLMDepuisTexte()">
+            📄 Générer le PDF LM
+          </button>
+        </div>
+      </div>
+
+      <div style="padding-top:16px;border-top:1px solid var(--border);display:flex;gap:12px;flex-wrap:wrap;">
+        <button class="btn btn-secondary" onclick="nouvelleCandidature()">+ Nouvelle candidature</button>
+        <button class="btn btn-secondary" onclick="retourEtape1()">← Modifier l'offre</button>
+        <button class="btn btn-secondary btn-sm" onclick="ajouterAuTracker()">📌 Ajouter au tracker</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- fin tab-cv-perso -->
+
+<!-- ═══════════════════════════════════════════════════════════════
+     TAB 2 : OUTILS IA DIVERS
+════════════════════════════════════════════════════════════════ -->
+<div id="tab-outils" class="tab-content" style="display:none;padding-top:24px;">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:900px;">
+
+    <div class="card">
+      <div class="card-title" style="margin-bottom:12px;">🔍 Analyser une offre</div>
+      <input type="text" id="anal-entreprise" placeholder="Entreprise" style="margin-bottom:8px;">
+      <input type="text" id="anal-poste" placeholder="Poste" style="margin-bottom:8px;">
+      <textarea id="anal-desc" rows="4" placeholder="Description de l'offre…" style="margin-bottom:8px;"></textarea>
+      <button class="btn btn-primary btn-sm" onclick="lancerAnalyse()">✦ Analyser</button>
+      <div id="loading-anal" class="loading" style="margin-top:8px;"><div class="spinner"></div></div>
+      <div id="result-anal" style="display:none;margin-top:12px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="margin-bottom:12px;">🏢 Fiche de veille</div>
+      <input type="text" id="veille-entreprise" placeholder="Nom de l'entreprise" style="margin-bottom:8px;">
+      <button class="btn btn-primary btn-sm" onclick="lancerVeille()">✦ Générer la fiche</button>
+      <div id="loading-veille" class="loading" style="margin-top:8px;"><div class="spinner"></div></div>
+      <div id="result-veille" style="display:none;margin-top:12px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="margin-bottom:12px;">💼 Optimiser LinkedIn</div>
+      <select id="li-section" style="margin-bottom:8px;">
+        <option value="tout">Tout le profil</option>
+        <option value="titre">Titre seulement</option>
+        <option value="resume">Résumé / À propos</option>
+      </select>
+      <input type="text" id="li-secteur" placeholder="Secteur cible" style="margin-bottom:8px;" value="Défense & Aéronautique">
+      <button class="btn btn-primary btn-sm" onclick="optimiserLinkedin()">✦ Optimiser</button>
+      <div id="loading-li" class="loading" style="margin-top:8px;"><div class="spinner"></div></div>
+      <div id="result-li" style="display:none;margin-top:12px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="margin-bottom:12px;">💡 Proposer un projet</div>
+      <input type="text" id="proj-entreprise" placeholder="Entreprise" style="margin-bottom:8px;">
+      <input type="text" id="proj-secteur" placeholder="Secteur" style="margin-bottom:8px;">
+      <input type="text" id="proj-poste" placeholder="Poste" style="margin-bottom:8px;">
+      <button class="btn btn-primary btn-sm" onclick="proposerProjet()">✦ Générer</button>
+      <div id="loading-proj" class="loading" style="margin-top:8px;"><div class="spinner"></div></div>
+      <div id="result-proj" style="display:none;margin-top:12px;"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     TAB 3 : LM SEULE
+════════════════════════════════════════════════════════════════ -->
+<div id="tab-lm-seule" class="tab-content" style="display:none;padding-top:24px;">
+  <div class="card" style="max-width:700px;">
+    <div class="card-title" style="margin-bottom:16px;">✉ Générer une Lettre de Motivation seule</div>
+    <div class="form-grid">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Entreprise</label>
+          <input type="text" id="lm-s-entreprise" placeholder="Thales…">
+        </div>
+        <div class="form-group">
+          <label>Poste</label>
+          <input type="text" id="lm-s-poste" placeholder="Ingénieur embarqué alternance">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Secteur</label>
+          <input type="text" id="lm-s-secteur" placeholder="Défense">
+        </div>
+        <div class="form-group">
+          <label>Localisation</label>
+          <input type="text" id="lm-s-local" placeholder="Massy (91)">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Description offre (optionnel)</label>
+        <textarea id="lm-s-desc" rows="4" placeholder="Colle la description pour personnaliser davantage…"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Ton</label>
+        <select id="lm-s-ton">
+          <option value="formel">Formel et professionnel</option>
+          <option value="enthousiaste">Enthousiaste et dynamique</option>
+          <option value="technique">Orienté technique</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:12px;align-items:center;">
+      <button class="btn btn-primary" onclick="genererLMSeule()">✦ Générer la LM</button>
+      <div id="loading-lm-s" class="loading"><div class="spinner"></div></div>
+    </div>
+    <div id="result-lm-s" style="display:none;margin-top:16px;"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     CHECKLIST CANDIDATURE (visible si ?id= dans l'URL)
+════════════════════════════════════════════════════════════════ -->
+<div id="checklist-section" style="display:none;max-width:860px;margin-top:20px;">
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <div style="font-size:1rem;font-weight:700;color:var(--text);">✅ Checklist avant envoi</div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span id="checklist-progress" style="font-size:0.78rem;color:var(--text3);"></span>
+        <button class="btn btn-secondary btn-sm" onclick="resetChecklist()">↺ Réinitialiser</button>
+      </div>
+    </div>
+    <div id="checklist-progress-bar" style="height:4px;background:var(--bg3);border-radius:4px;margin-bottom:16px;overflow:hidden;">
+      <div id="checklist-progress-fill" style="height:100%;background:var(--teal);border-radius:4px;width:0%;transition:width .3s;"></div>
+    </div>
+    <div id="checklist-items" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+</div>
+
+<!-- ─── STYLES ─────────────────────────────────────────────────────────────── -->
+<style>
+.step-item{display:flex;flex-direction:column;align-items:center;gap:6px;}
+.step-circle{width:32px;height:32px;border-radius:50%;border:2px solid var(--border2);background:var(--bg3);color:var(--text3);font-size:0.83rem;font-weight:700;display:flex;align-items:center;justify-content:center;transition:all .3s;}
+.step-item.active .step-circle{border-color:var(--purple);background:var(--purple);color:#fff;}
+.step-item.done .step-circle{border-color:var(--teal);background:var(--teal);color:var(--bg);}
+.step-label{font-size:0.7rem;color:var(--text3);white-space:nowrap;transition:color .3s;}
+.step-item.active .step-label,.step-item.done .step-label{color:var(--text2);}
+.step-line{flex:1;height:2px;background:var(--border);margin:0 4px;margin-bottom:18px;transition:background .3s;}
+.step-line.done{background:var(--teal);}
+.modif-item{display:flex;align-items:start;gap:10px;padding:10px 14px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);}
+.modif-icon{font-size:1.1rem;flex-shrink:0;margin-top:1px;}
+.modif-text{font-size:0.82rem;color:var(--text2);line-height:1.5;}
+.modif-text strong{color:var(--text);}
+.cv-mini-card{padding:8px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;cursor:pointer;text-align:center;transition:all .15s;}
+.cv-mini-card:hover,.cv-mini-card.selected{border-color:var(--purple);background:rgba(124,111,205,0.1);}
+.cv-mini-code{font-size:0.9rem;font-weight:700;color:var(--purple-light);}
+.cv-mini-score{font-size:0.68rem;color:var(--text3);margin-top:3px;}
+.score-mini{font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:10px;margin-top:4px;display:inline-block;}
+</style>
+
+<script>
+// ─── État global ─────────────────────────────────────────────────────────────
+var gState = {
+  etape: 1,
+  offre: {},
+  cv_recommande: null,
+  cv_selectionne: null,
+  tous_scores: [],
+  nouveau_titre: "",
+  logo_taille: 55,
+  cv_filename: null,
+  lm_filename: null,
+};
+
+// ─── Navigation tabs ─────────────────────────────────────────────────────────
+function switchTab(tab, el) {
+  document.querySelectorAll('.tab-content').forEach(function(t){ t.style.display='none'; });
+  document.querySelectorAll('.tab').forEach(function(t){ t.classList.remove('active'); });
+  document.getElementById('tab-' + tab).style.display = 'block';
+  if(el) el.classList.add('active');
+}
+
+// ─── Stepper ─────────────────────────────────────────────────────────────────
+function setStep(n) {
+  gState.etape = n;
+  for(var i=1; i<=4; i++) {
+    var si = document.getElementById('step-indicator-'+i);
+    si.classList.remove('active','done');
+    if(i < n) si.classList.add('done');
+    else if(i === n) si.classList.add('active');
+    if(i < 4) {
+      var line = document.getElementById('step-line-'+i);
+      if(i < n) line.classList.add('done'); else line.classList.remove('done');
+    }
+  }
+  for(var i=1; i<=4; i++) {
+    var el = document.getElementById('etape-'+i);
+    if(el) el.style.display = (i===n) ? 'block' : 'none';
+  }
+}
+
+function updateLogoTaille(val) {
+  document.getElementById('logo-taille-val').textContent = val + ' px';
+  gState.logo_taille = parseInt(val);
+}
+
+// ─── ÉTAPE 1 → 2 : Analyser l'offre ─────────────────────────────────────────
+async function analyserOffre() {
+  var entreprise = document.getElementById('cv-entreprise').value.trim();
+  var poste      = document.getElementById('cv-poste').value.trim();
+  var desc       = document.getElementById('cv-description').value.trim();
+  var local      = document.getElementById('cv-localisation').value.trim();
+  var secteur    = document.getElementById('cv-secteur').value.trim();
+
+  if(!entreprise || !poste) {
+    toast('Merci de renseigner au moins l\'entreprise et le poste.', 'error');
+    return;
+  }
+
+  gState.offre = {
+    entreprise: entreprise,
+    poste: poste,
+    description: desc,
+    localisation: local || 'France entière',
+    secteur: secteur
+  };
+
+  document.getElementById('btn-analyser').disabled = true;
+  document.getElementById('loading-analyse').classList.add('show');
+
+  try {
+    var data = await api('/api/cv/recommander', 'POST', gState.offre);
+    if(data.error) { toast('Erreur : ' + data.error, 'error'); return; }
+
+    gState.cv_recommande  = data.recommande;
+    gState.cv_selectionne = data.recommande;
+    gState.tous_scores    = data.tous_scores || [];
+
+    afficherRecommandation(data);
+    setStep(2);
+  } catch(e) {
+    toast('Erreur réseau : ' + e.message, 'error');
+  } finally {
+    document.getElementById('btn-analyser').disabled = false;
+    document.getElementById('loading-analyse').classList.remove('show');
+  }
+}
+
+function afficherRecommandation(data) {
+  var r = data.recommande;
+  document.getElementById('reco-cv-code').textContent = r.code;
+  document.getElementById('reco-categorie').textContent = r.categorie;
+  document.getElementById('reco-justification').textContent = r.justification;
+  document.getElementById('reco-score-val').textContent = r.score + '%';
+
+  var pct = r.score / 100;
+  var color = r.score >= 70 ? 'var(--teal)' : r.score >= 50 ? 'var(--amber)' : 'var(--coral)';
+  var deg = Math.round(pct * 360);
+  document.getElementById('reco-score-ring').style.background =
+    'conic-gradient(' + color + ' ' + deg + 'deg, var(--bg3) ' + deg + 'deg)';
+
+  // Mots-clés
+  var kwContainer = document.getElementById('reco-kw-container');
+  kwContainer.innerHTML = '';
+  var kws = r.mots_cles_communs || [];
+  kws.slice(0, 6).forEach(function(kw) {
+    var sp = document.createElement('span');
+    sp.className = 'badge badge-envoyee';
+    sp.style.marginRight = '4px';
+    sp.style.marginBottom = '4px';
+    sp.textContent = kw;
+    kwContainer.appendChild(sp);
+  });
+
+  // Tous les scores
+  var grid = document.getElementById('all-cv-scores');
+  grid.innerHTML = '';
+  var scores = data.tous_scores || [];
+  scores.forEach(function(s) {
+    var card = document.createElement('div');
+    card.className = 'cv-mini-card' + (s.code === r.code ? ' selected' : '');
+    var sc = s.score >= 70 ? 'var(--teal)' : s.score >= 50 ? 'var(--amber)' : 'var(--coral)';
+    card.innerHTML =
+      '<div class="cv-mini-code">' + escHtml(s.code) + '</div>' +
+      '<div class="score-mini" style="background:' + sc + '22;color:' + sc + '">' + s.score + '%</div>' +
+      '<div class="cv-mini-score" style="font-size:0.62rem;margin-top:4px;">' + escHtml(s.categorie_court||'') + '</div>';
+    (function(sc_ref){ card.onclick = function(){ selectionnerCVMini(sc_ref.code); }; })(s);
+    grid.appendChild(card);
+  });
+}
+
+function changerCV() {
+  var sel = document.getElementById('cv-selector');
+  sel.style.display = sel.style.display === 'none' ? 'block' : 'none';
+
+  var grid = document.getElementById('cv-selector-grid');
+  grid.innerHTML = '';
+  gState.tous_scores.forEach(function(s) {
+    var card = document.createElement('div');
+    card.className = 'cv-mini-card' + (s.code === (gState.cv_selectionne||{}).code ? ' selected' : '');
+    card.innerHTML =
+      '<div class="cv-mini-code">' + escHtml(s.code) + '</div>' +
+      '<div style="font-size:0.68rem;color:var(--text2);margin-top:3px;">' + escHtml(s.categorie||s.categorie_court||'') + '</div>' +
+      '<div class="score-mini" style="background:rgba(124,111,205,0.15);color:var(--purple-light);margin-top:4px;">' + s.score + '%</div>';
+    (function(sc_ref){ card.onclick = function(){ selectionnerCVSelector(sc_ref); }; })(s);
+    grid.appendChild(card);
+  });
+}
+
+function selectionnerCVMini(code) {
+  var s = gState.tous_scores.find(function(x){ return x.code === code; });
+  if(s) selectionnerCVSelector(s);
+}
+
+function selectionnerCVSelector(s) {
+  gState.cv_selectionne = s;
+  document.getElementById('reco-cv-code').textContent = s.code;
+  document.getElementById('reco-categorie').textContent = s.categorie || s.categorie_court || '';
+  document.getElementById('reco-score-val').textContent = s.score + '%';
+  document.getElementById('cv-selector').style.display = 'none';
+  document.querySelectorAll('#all-cv-scores .cv-mini-card').forEach(function(c) {
+    var code = c.querySelector('.cv-mini-code');
+    c.classList.toggle('selected', code && code.textContent === s.code);
+  });
+}
+
+function validerReco() {
+  prepareEtape3();
+  setStep(3);
+}
+
+// ─── ÉTAPE 3 ─────────────────────────────────────────────────────────────────
+function prepareEtape3() {
+  var cv   = gState.cv_selectionne;
+  var offre = gState.offre;
+
+  document.getElementById('modifs-list').innerHTML =
+    '<div class="modif-item"><div class="modif-icon">🏢</div><div class="modif-text"><strong>Logo entreprise</strong> — Récupéré sur Internet, placé dans le coin supérieur droit du CV</div></div>' +
+    '<div class="modif-item"><div class="modif-icon">📝</div><div class="modif-text"><strong>Titre vert reformulé</strong> — Adapté pour : <em>' + escHtml(offre.poste) + '</em></div></div>' +
+    '<div class="modif-item"><div class="modif-icon">📍</div><div class="modif-text"><strong>Localisation</strong> — "Montrouge (92)" → <em>' + escHtml(offre.localisation) + '</em></div></div>' +
+    '<div class="modif-item"><div class="modif-icon">📄</div><div class="modif-text"><strong>Base</strong> — CV <em>' + escHtml(cv.code) + '</em> (' + escHtml(cv.categorie||cv.categorie_court||'') + ') — identique sauf modifications ci-dessus</div></div>';
+
+  document.getElementById('nouveau-titre').value = '';
+  document.getElementById('titre-hint').textContent = 'Titre de base : "' + (cv.titre_base || '') + '"';
+  document.getElementById('logo-taille').value = 55;
+  document.getElementById('logo-taille-val').textContent = '55 px';
+  gState.logo_taille = 55;
+
+  reformulerTitre();
+}
+
+async function reformulerTitre() {
+  var cv = gState.cv_selectionne || gState.cv_recommande;
+  if(!cv) return;
+
+  document.getElementById('btn-reformuler').disabled = true;
+  document.getElementById('loading-titre').classList.add('show');
+
+  try {
+    var data = await api('/api/cv/reformuler-titre', 'POST', {
+      cv_code: cv.code,
+      entreprise: gState.offre.entreprise,
+      poste: gState.offre.poste,
+      secteur: gState.offre.secteur,
+    });
+    if(data.mode === 'auto' && data.titre) {
+      document.getElementById('nouveau-titre').value = data.titre;
+      gState.nouveau_titre = data.titre;
+    } else if(data.titre_suggere) {
+      document.getElementById('nouveau-titre').value = data.titre_suggere;
+      gState.nouveau_titre = data.titre_suggere;
+    }
+  } catch(e) {
+    console.warn('Reformulation échouée:', e);
+  } finally {
+    document.getElementById('btn-reformuler').disabled = false;
+    document.getElementById('loading-titre').classList.remove('show');
+  }
+}
+
+async function genererCV() {
+  var cv    = gState.cv_selectionne;
+  var offre = gState.offre;
+  var titre = document.getElementById('nouveau-titre').value.trim() || (cv.titre_base || '');
+  var taille = parseInt(document.getElementById('logo-taille').value);
+
+  document.getElementById('btn-generer').disabled = true;
+  document.getElementById('loading-gen').classList.add('show');
+
+  try {
+    var data = await api('/api/cv/personnaliser', 'POST', {
+      cv_code: cv.code,
+      entreprise: offre.entreprise,
+      poste: offre.poste,
+      localisation: offre.localisation,
+      nouveau_titre: titre,
+      logo_taille: taille,
+    });
+
+    if(data.success) {
+      gState.cv_filename = data.filename;
+      gState.nouveau_titre = titre;
+      afficherEtape4();
+      setStep(4);
+    } else {
+      toast('Erreur génération CV : ' + (data.error || 'Erreur inconnue'), 'error');
+      if(data.trace) console.error(data.trace);
+    }
+  } catch(e) {
+    toast('Erreur réseau : ' + e.message, 'error');
+  } finally {
+    document.getElementById('btn-generer').disabled = false;
+    document.getElementById('loading-gen').classList.remove('show');
+  }
+}
+
+function afficherEtape4() {
+  var offre = gState.offre;
+  var cv    = gState.cv_selectionne;
+  document.getElementById('resume-candidature').textContent =
+    cv.code + ' personnalisé pour ' + offre.poste + ' chez ' + offre.entreprise + ' · ' + offre.localisation;
+  document.getElementById('cv-filename-display').textContent = gState.cv_filename || '—';
+  document.getElementById('lm-filename-display').textContent = 'Non générée';
+  document.getElementById('btn-dl-lm').style.display = 'none';
+  document.getElementById('btn-gen-lm').style.display = 'inline-flex';
+  document.getElementById('lm-manual-zone').style.display = 'none';
+}
+
+function telechargerFichier(type) {
+  var filename = type === 'cv' ? gState.cv_filename : gState.lm_filename;
+  if(!filename) { toast('Fichier non disponible.', 'error'); return; }
+  window.open('/api/cv/telecharger/' + encodeURIComponent(filename), '_blank');
+}
+
+async function genererLM() {
+  var offre = gState.offre;
+  document.getElementById('btn-gen-lm').disabled = true;
+  document.getElementById('lm-loading').classList.add('show');
+  document.getElementById('lm-manual-zone').style.display = 'none';
+
+  try {
+    var data = await api('/api/cv/generer-lm', 'POST', {
+      entreprise: offre.entreprise,
+      poste: offre.poste,
+      localisation: offre.localisation,
+      secteur: offre.secteur,
+      description: offre.description,
+    });
+
+    if(data.success) {
+      gState.lm_filename = data.filename;
+      document.getElementById('lm-filename-display').textContent = data.filename;
+      document.getElementById('btn-dl-lm').style.display = 'inline-flex';
+      document.getElementById('btn-gen-lm').style.display = 'none';
+    } else if(data.mode === 'manual') {
+      document.getElementById('lm-manual-zone').style.display = 'block';
+      document.getElementById('lm-prompt-text').textContent = data.prompt || '';
+    } else {
+      toast('Erreur LM : ' + (data.error || 'Erreur inconnue'), 'error');
+    }
+  } catch(e) {
+    toast('Erreur : ' + e.message, 'error');
+  } finally {
+    document.getElementById('btn-gen-lm').disabled = false;
+    document.getElementById('lm-loading').classList.remove('show');
+  }
+}
+
+async function genererLMDepuisTexte() {
+  var texte = document.getElementById('lm-texte-colle').value.trim();
+  if(!texte) { toast('Merci de coller le texte de la LM.', 'error'); return; }
+
+  var offre = gState.offre;
+  try {
+    var data = await api('/api/cv/lm-depuis-texte', 'POST', {
+      entreprise: offre.entreprise,
+      poste: offre.poste,
+      localisation: offre.localisation,
+      secteur: offre.secteur,
+      contenu_lm: texte,
+    });
+    if(data.success) {
+      gState.lm_filename = data.filename;
+      document.getElementById('lm-filename-display').textContent = data.filename;
+      document.getElementById('btn-dl-lm').style.display = 'inline-flex';
+      document.getElementById('lm-manual-zone').style.display = 'none';
+    } else {
+      toast('Erreur : ' + (data.error || 'Inconnue'), 'error');
+    }
+  } catch(e) { toast('Erreur : ' + e.message, 'error'); }
+}
+
+async function ajouterAuTracker() {
+  var offre = gState.offre;
+  try {
+    var data = await api('/api/candidature', 'POST', {
+      entreprise: offre.entreprise,
+      poste: offre.poste,
+      ville: offre.localisation,
+      secteur: offre.secteur,
+      statut: 'En cours de rédaction',
+      date_postule: new Date().toISOString().split('T')[0],
+    });
+    if(data.success) toast('✓ Candidature ajoutée au tracker !','success');
+  } catch(e) { toast('Erreur : ' + e.message, 'error'); }
+}
+
+function nouvelleCandidature() {
+  gState = { etape:1, offre:{}, cv_recommande:null, cv_selectionne:null,
+             tous_scores:[], nouveau_titre:'', logo_taille:55,
+             cv_filename:null, lm_filename:null };
+  ['cv-entreprise','cv-poste','cv-description','cv-localisation','cv-secteur'].forEach(function(id){
+    document.getElementById(id).value = '';
+  });
+  setStep(1);
+}
+
+function retourEtape1() { setStep(1); }
+function retourEtape2() { setStep(2); }
+
+// ─── OUTILS IA ────────────────────────────────────────────────────────────────
+async function lancerAnalyse() {
+  var d = {
+    entreprise:  document.getElementById('anal-entreprise').value,
+    poste:       document.getElementById('anal-poste').value,
+    description: document.getElementById('anal-desc').value,
+  };
+  document.getElementById('loading-anal').classList.add('show');
+  document.getElementById('result-anal').style.display = 'none';
+  var data = await api('/api/analyser-offre', 'POST', d);
+  document.getElementById('loading-anal').classList.remove('show');
+  afficherResultatIA('result-anal', data);
+}
+
+async function lancerVeille() {
+  var d = { entreprise: document.getElementById('veille-entreprise').value };
+  document.getElementById('loading-veille').classList.add('show');
+  document.getElementById('result-veille').style.display = 'none';
+  var data = await api('/api/veille-entreprise', 'POST', d);
+  document.getElementById('loading-veille').classList.remove('show');
+  afficherResultatIA('result-veille', data);
+}
+
+async function optimiserLinkedin() {
+  var d = {
+    section: document.getElementById('li-section').value,
+    secteur: document.getElementById('li-secteur').value,
+  };
+  document.getElementById('loading-li').classList.add('show');
+  document.getElementById('result-li').style.display = 'none';
+  var data = await api('/api/optimiser-linkedin', 'POST', d);
+  document.getElementById('loading-li').classList.remove('show');
+  afficherResultatIA('result-li', data);
+}
+
+async function proposerProjet() {
+  var d = {
+    entreprise: document.getElementById('proj-entreprise').value,
+    secteur:    document.getElementById('proj-secteur').value,
+    poste:      document.getElementById('proj-poste').value,
+  };
+  document.getElementById('loading-proj').classList.add('show');
+  document.getElementById('result-proj').style.display = 'none';
+  var data = await api('/api/proposition-projet', 'POST', d);
+  document.getElementById('loading-proj').classList.remove('show');
+  afficherResultatIA('result-proj', data);
+}
+
+async function genererLMSeule() {
+  var d = {
+    entreprise:        document.getElementById('lm-s-entreprise').value,
+    poste:             document.getElementById('lm-s-poste').value,
+    secteur:           document.getElementById('lm-s-secteur').value,
+    localisation:      document.getElementById('lm-s-local').value || 'France entière',
+    description_offre: document.getElementById('lm-s-desc').value,
+    ton:               document.getElementById('lm-s-ton').value,
+  };
+  document.getElementById('loading-lm-s').classList.add('show');
+  document.getElementById('result-lm-s').style.display = 'none';
+
+  var data = await api('/api/generer-lm', 'POST', d);
+  document.getElementById('loading-lm-s').classList.remove('show');
+
+  if(data.mode === 'auto') {
+    var pdfData = await api('/api/cv/lm-depuis-texte', 'POST', {
+      entreprise: d.entreprise, poste: d.poste, localisation: d.localisation,
+      secteur: d.secteur, contenu_lm: data.text,
+    });
+    document.getElementById('result-lm-s').style.display = 'block';
+    if(pdfData.success) {
+      document.getElementById('result-lm-s').innerHTML =
+        '<div class="alert alert-success">✓ LM générée avec succès !</div>' +
+        '<button class="btn btn-primary btn-sm" onclick="window.open(\'/api/cv/telecharger/' + encodeURIComponent(pdfData.filename) + '\',\'_blank\')">⬇ Télécharger le PDF</button>' +
+        '<div class="ai-output" style="margin-top:12px;">' + escHtml(data.text) + '</div>';
+    } else {
+      afficherResultatIA('result-lm-s', data);
+    }
+  } else {
+    afficherResultatIA('result-lm-s', data);
+  }
+}
+
+function afficherResultatIA(containerId, data) {
+  var el = document.getElementById(containerId);
+  el.style.display = 'block';
+  if(data.mode === 'auto') {
+    var txt = data.text || JSON.stringify(data, null, 2);
+    el.innerHTML =
+      '<div style="font-size:0.72rem;color:var(--teal);margin-bottom:8px;">✓ Généré par ' + escHtml(data.provider||'IA') + '</div>' +
+      '<div class="ai-output" id="' + containerId + '-out">' + escHtml(txt) + '</div>' +
+      '<button class="btn btn-secondary btn-sm" style="margin-top:8px;" onclick="copyText(document.getElementById(\'' + containerId + '-out\').textContent)">📋 Copier</button>';
+  } else {
+    el.innerHTML =
+      '<div class="alert alert-warning">⚡ Mode manuel — copie dans Claude.ai ou Gemini</div>' +
+      '<div class="ai-output" id="' + containerId + '-prompt">' + escHtml(data.prompt||'') + '</div>' +
+      '<button class="btn btn-secondary btn-sm" style="margin-top:8px;" onclick="copyText(document.getElementById(\'' + containerId + '-prompt\').textContent)">📋 Copier le prompt</button>';
+  }
+}
+
+function escHtml(s) {
+  if(!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ─── CHECKLIST ───────────────────────────────────────────────────────────────
+var _checklistCid = null;
+
+function getUrlParam(name) {
+  return new URLSearchParams(window.location.search).get(name);
+}
+
+async function chargerChecklist(cid) {
+  _checklistCid = cid;
+  var data = await api('/api/checklist/' + cid);
+  if(!data || !data.items) return;
+  document.getElementById('checklist-section').style.display = 'block';
+  renderChecklist(data);
+}
+
+function renderChecklist(data) {
+  var items = data.items || [];
+  var total = items.length;
+  var checked = items.filter(function(i){ return i.checked; }).length;
+  var pct = total ? Math.round(checked/total*100) : 0;
+  document.getElementById('checklist-progress').textContent = checked + '/' + total + ' (' + pct + '%)';
+  document.getElementById('checklist-progress-fill').style.width = pct + '%';
+  document.getElementById('checklist-progress-fill').style.background = pct === 100 ? 'var(--green)' : 'var(--teal)';
+
+  document.getElementById('checklist-items').innerHTML = items.map(function(item) {
+    return '<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);cursor:pointer;" onclick="toggleChecklistItem(' + item.id + ',this)">' +
+      '<div style="width:18px;height:18px;border-radius:4px;border:2px solid ' + (item.checked ? 'var(--teal)' : 'var(--border2)') + ';background:' + (item.checked ? 'var(--teal)' : 'transparent') + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s;">' +
+        (item.checked ? '<span style="color:var(--bg);font-size:0.75rem;font-weight:700;">✓</span>' : '') +
+      '</div>' +
+      '<span style="font-size:0.83rem;color:' + (item.checked ? 'var(--text3)' : 'var(--text)') + ';text-decoration:' + (item.checked ? 'line-through' : 'none') + ';">' + escHtml(item.item) + '</span>' +
+    '</div>';
+  }).join('');
+}
+
+async function toggleChecklistItem(itemId, el) {
+  if(!_checklistCid) return;
+  await api('/api/checklist/' + _checklistCid + '/toggle/' + itemId, 'POST');
+  var data = await api('/api/checklist/' + _checklistCid);
+  renderChecklist(data);
+}
+
+async function resetChecklist() {
+  if(!_checklistCid) return;
+  showModal('modal-confirm-checklist-reset');
+}
+async function confirmerResetChecklist(){
+  hideModal('modal-confirm-checklist-reset');
+  await api('/api/checklist/' + _checklistCid + '/reset', 'POST');
+  var data = await api('/api/checklist/' + _checklistCid);
+  renderChecklist(data);
+}
+
+// Initialisation
+setStep(1);
+
+// Pré-remplir depuis URL params (DOM dispo ici)
+(function() {
+  var e = getUrlParam('e');
+  var p = getUrlParam('p');
+  if(e) document.getElementById('cv-entreprise').value = e;
+  if(p) document.getElementById('cv-poste').value = p;
+})();
+
+// Charger la checklist si ?id= présent — attendre api() défini dans base.html
+document.addEventListener('DOMContentLoaded', function() {
+  var id = getUrlParam('id');
+  if(id) chargerChecklist(parseInt(id));
+});
+</script>
+
+<!-- Modal confirmation reset checklist -->
+<div class="modal-overlay" id="modal-confirm-checklist-reset">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-title" style="color:var(--amber);">↺ Réinitialiser la checklist ?</div>
+    <p style="color:var(--text2);font-size:0.88rem;margin:12px 0 20px;">Tous les éléments cochés seront remis à zéro. Cette action est irréversible.</p>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <button class="btn btn-secondary" onclick="hideModal('modal-confirm-checklist-reset')">Annuler</button>
+      <button class="btn" style="background:var(--amber);color:#000;font-weight:600;" onclick="confirmerResetChecklist()">Réinitialiser</button>
+    </div>
+  </div>
+</div>
+{% endblock %}

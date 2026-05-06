@@ -1,0 +1,423 @@
+{% extends "base.html" %}
+{% set page = "profil" %}
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:4px;">
+  <div class="page-title">Mon Profil</div>
+  <div id="completion-badge" style="display:none;align-items:center;gap:10px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:10px 16px;">
+    <div style="font-size:0.72rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:0.08em;">Complétion</div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div style="width:120px;height:8px;background:var(--bg);border-radius:99px;overflow:hidden;border:1px solid var(--border);">
+        <div id="completion-bar" style="height:100%;border-radius:99px;transition:width .5s ease;background:var(--purple);width:0%;"></div>
+      </div>
+      <span id="completion-pct" style="font-size:1rem;font-weight:700;color:var(--purple-light);">0%</span>
+    </div>
+    <div id="completion-tip" style="font-size:0.75rem;color:var(--text3);max-width:200px;"></div>
+  </div>
+</div>
+<div class="page-sub">Toutes tes informations — utilisées dans les CV, LM, portfolio et MCP.</div>
+
+<style>
+  .blocs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;}
+  .bloc-comp{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:14px;}
+  .bloc-titre{font-size:0.72rem;font-weight:700;color:var(--purple-light);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+  .bloc-titre button{background:none;border:none;color:var(--coral);cursor:pointer;font-size:0.8rem;}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;}
+  .tag{display:inline-flex;align-items:center;gap:5px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:3px 8px;font-size:0.75rem;color:var(--text2);}
+  .tag button{background:none;border:none;color:var(--coral);cursor:pointer;font-size:0.85rem;line-height:1;}
+  .tag-input{display:flex;gap:8px;margin-top:10px;}
+  .tag-input input{flex:1;}
+  .skills-list{display:flex;flex-wrap:wrap;gap:8px;}
+  .skill-tag{display:inline-flex;align-items:center;gap:6px;background:var(--bg3);border:1px solid var(--purple);border-radius:6px;padding:5px 12px;font-size:0.8rem;color:var(--purple-light);}
+  .skill-tag button{background:none;border:none;color:var(--coral);cursor:pointer;}
+  .exp-card{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px;}
+  .exp-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;}
+  .exp-titre-txt{font-size:0.85rem;font-weight:600;color:var(--text);}
+  .exp-meta{font-size:0.75rem;color:var(--text3);}
+  .exp-desc{font-size:0.78rem;color:var(--text2);margin-top:4px;}
+  .prop-card{background:var(--bg3);border:1px solid var(--amber);border-radius:8px;padding:14px;margin-bottom:12px;}
+  .prop-title{font-size:0.8rem;color:var(--amber);margin-bottom:8px;font-weight:600;}
+  .prop-actions{display:flex;gap:8px;margin-top:10px;}
+  .toast-local{position:fixed;bottom:2rem;right:2rem;background:var(--green);color:#000;padding:0.8rem 1.4rem;border-radius:8px;font-size:0.82rem;font-weight:600;display:none;z-index:999;}
+  .badge-count{background:var(--amber);color:#000;border-radius:99px;padding:1px 7px;font-size:0.7rem;font-weight:700;}
+  .add-bloc-form{background:var(--bg3);border:1px dashed var(--border);border-radius:10px;padding:14px;margin-top:12px;}
+  .form-2col{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .full{grid-column:1/-1;}
+</style>
+
+<!-- Propositions en attente -->
+<div class="card" id="props-section" style="display:none;border-color:var(--amber);margin-bottom:20px;">
+  <div class="card-title" style="color:var(--amber);">⚠ Nouvelles compétences à valider <span class="badge-count" id="props-count">0</span></div>
+  <div id="props-list"></div>
+</div>
+
+<!-- Infos personnelles -->
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-title">👤 Informations personnelles</div>
+  <div class="form-2col" style="margin-top:12px;">
+    <div class="form-group"><label>Nom complet</label><input id="p-nom" type="text"></div>
+    <div class="form-group"><label>Titre / Poste</label><input id="p-titre" type="text"></div>
+    <div class="form-group"><label>Email</label><input id="p-email" type="email"></div>
+    <div class="form-group"><label>Téléphone</label><input id="p-tel" type="text"></div>
+    <div class="form-group"><label>LinkedIn</label><input id="p-linkedin" type="text"></div>
+    <div class="form-group"><label>GitHub</label><input id="p-github" type="text"></div>
+    <div class="form-group"><label>Localisation</label><input id="p-loc" type="text"></div>
+    <div class="form-group full"><label>Bio / Accroche</label><textarea id="p-bio" rows="3"></textarea></div>
+  </div>
+  <div style="margin-top:16px;"><button class="btn btn-primary" onclick="sauvegarderInfos()">Sauvegarder</button></div>
+</div>
+
+<!-- Compétences -->
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-title">💻 Compétences techniques <span style="font-size:0.75rem;color:var(--text3);text-transform:none;font-weight:400;">— par catégorie</span></div>
+  <div class="blocs-grid" id="blocs-container" style="margin-top:12px;"></div>
+  <div class="add-bloc-form">
+    <div style="font-size:0.78rem;color:var(--text2);margin-bottom:8px;">+ Nouveau bloc</div>
+    <input id="new-bloc-titre" type="text" placeholder="Titre (ex: Cloud & DevOps)" style="margin-bottom:8px;">
+    <div class="tag-input">
+      <input id="new-bloc-items" type="text" placeholder="Compétences séparées par virgules">
+      <button class="btn btn-primary btn-sm" onclick="ajouterBloc()">Créer</button>
+    </div>
+  </div>
+  <div style="margin-top:16px;"><button class="btn btn-primary" onclick="sauvegarderBlocs()">Sauvegarder les compétences</button></div>
+</div>
+
+<!-- Soft Skills -->
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-title">⭐ Soft Skills</div>
+  <div class="skills-list" id="skills-list" style="margin-top:12px;"></div>
+  <div class="tag-input" style="margin-top:12px;">
+    <input id="new-skill" type="text" placeholder="Ajouter un atout...">
+    <button class="btn btn-primary btn-sm" onclick="ajouterSkill()">Ajouter</button>
+  </div>
+  <div style="margin-top:12px;"><button class="btn btn-primary" onclick="sauvegarderSkills()">Sauvegarder</button></div>
+</div>
+
+<!-- Expérience Professionnelle -->
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-title">💼 Expérience Professionnelle</div>
+  <div id="pro-list" style="margin-top:12px;"></div>
+  <div class="add-bloc-form">
+    <div style="font-size:0.78rem;color:var(--text2);margin-bottom:8px;">+ Ajouter une expérience pro</div>
+    <div class="form-2col">
+      <input id="pro-titre" type="text" placeholder="Poste / Rôle *">
+      <input id="pro-lieu" type="text" placeholder="Entreprise">
+      <input id="pro-periode" type="text" placeholder="Période (ex: Juil–Août 2025)">
+      <div></div>
+      <div class="form-group full"><textarea id="pro-desc" rows="2" placeholder="Description..."></textarea></div>
+    </div>
+    <button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="ajouterPro()">Ajouter</button>
+  </div>
+  <div style="margin-top:12px;"><button class="btn btn-primary" onclick="sauvegarderExtra()">Sauvegarder</button></div>
+</div>
+
+<!-- Expériences extrascolaires -->
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-title">🎯 Expériences extrascolaires</div>
+  <div id="extra-list" style="margin-top:12px;"></div>
+  <div class="add-bloc-form">
+    <div style="font-size:0.78rem;color:var(--text2);margin-bottom:8px;">+ Ajouter une expérience extrascolaire</div>
+    <div class="form-2col">
+      <input id="ex-titre" type="text" placeholder="Titre *">
+      <input id="ex-lieu" type="text" placeholder="Lieu / Organisation">
+      <input id="ex-periode" type="text" placeholder="Période (ex: 2022-2024)">
+      <div></div>
+      <div class="form-group full"><textarea id="ex-desc" rows="2" placeholder="Description..."></textarea></div>
+    </div>
+    <button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="ajouterExtra()">Ajouter</button>
+  </div>
+  <div style="margin-top:12px;"><button class="btn btn-primary" onclick="sauvegarderExtra()">Sauvegarder</button></div>
+</div>
+
+<!-- Langues -->
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-title">🌍 Langues</div>
+  <div class="skills-list" id="lang-list" style="margin-top:12px;"></div>
+  <div class="tag-input" style="margin-top:12px;">
+    <input id="new-lang" type="text" placeholder="Ex: Espagnol B1">
+    <button class="btn btn-primary btn-sm" onclick="ajouterLang()">Ajouter</button>
+  </div>
+  <div style="margin-top:12px;"><button class="btn btn-primary" onclick="sauvegarderLangs()">Sauvegarder</button></div>
+</div>
+
+<!-- Centres d'intérêt -->
+<div class="card" style="margin-bottom:16px;">
+  <div class="card-title">❤ Centres d'intérêt</div>
+  <div class="skills-list" id="interet-list" style="margin-top:12px;"></div>
+  <div class="tag-input" style="margin-top:12px;">
+    <input id="new-interet" type="text" placeholder="Ex: Électronique DIY">
+    <button class="btn btn-primary btn-sm" onclick="ajouterInteret()">Ajouter</button>
+  </div>
+  <div style="margin-top:12px;"><button class="btn btn-primary" onclick="sauvegarderInterets()">Sauvegarder</button></div>
+</div>
+
+<div class="toast-local" id="toast-profil"></div>
+
+<script>
+let profil = {}, blocs = [], softSkills = [], experiencesExtra = [], langues = [], interets = [];
+let experiencesPro = [];  // subset de experiencesExtra où type === 'professionnel'
+
+async function charger() {
+  const r = await fetch("/api/profil");
+  profil = await r.json();
+  blocs = profil.competences_blocs || [];
+  softSkills = profil.soft_skills || [];
+  experiencesExtra = profil.experiences_extra || [];
+  experiencesPro = experiencesExtra.filter(e => e.type === 'professionnel');
+  langues = profil.langues || [];
+  interets = profil.centres_interet || [];
+
+  document.getElementById("p-nom").value = profil.nom || "";
+  document.getElementById("p-titre").value = profil.titre_poste || "";
+  document.getElementById("p-email").value = profil.email || "";
+  document.getElementById("p-tel").value = profil.telephone || "";
+  document.getElementById("p-linkedin").value = profil.linkedin || "";
+  document.getElementById("p-github").value = profil.github || "";
+  document.getElementById("p-loc").value = profil.localisation || "";
+  document.getElementById("p-bio").value = profil.bio || "";
+
+  afficherBlocs(); afficherSkills(); afficherPro(); afficherExtra(); afficherLangues(); afficherInterets();
+  chargerPropositions();
+  calculerCompletion();
+}
+
+function calculerCompletion() {
+  const criteres = [
+    { label: "Nom complet",        ok: !!(profil.nom && profil.nom.trim()) },
+    { label: "Email",              ok: !!(profil.email && profil.email.trim()) },
+    { label: "Téléphone",          ok: !!(profil.telephone && profil.telephone.trim()) },
+    { label: "LinkedIn",           ok: !!(profil.linkedin && profil.linkedin.trim()) },
+    { label: "Bio / Accroche",     ok: !!(profil.bio && profil.bio.trim().length > 30) },
+    { label: "Localisation",       ok: !!(profil.localisation && profil.localisation.trim()) },
+    { label: "Titre / Poste",      ok: !!(profil.titre_poste && profil.titre_poste.trim()) },
+    { label: "Compétences (blocs)",ok: blocs.length >= 2 },
+    { label: "Soft skills",        ok: softSkills.length >= 2 },
+    { label: "Langues",            ok: langues.length >= 1 },
+    { label: "Expériences extra",  ok: experiencesExtra.length >= 1 },
+    { label: "Centres d'intérêt", ok: interets.length >= 2 },
+  ];
+  const total = criteres.length;
+  const done  = criteres.filter(c => c.ok).length;
+  const pct   = Math.round((done / total) * 100);
+
+  const bar   = document.getElementById('completion-bar');
+  const pctEl = document.getElementById('completion-pct');
+  const tip   = document.getElementById('completion-tip');
+  const badge = document.getElementById('completion-badge');
+
+  badge.style.display = 'flex';
+  bar.style.width = pct + '%';
+  pctEl.textContent = pct + '%';
+
+  if (pct >= 90) {
+    bar.style.background = 'var(--green)';
+    pctEl.style.color = 'var(--green)';
+    tip.textContent = '🎉 Profil complet — CVs optimaux !';
+  } else if (pct >= 60) {
+    bar.style.background = 'var(--amber)';
+    pctEl.style.color = 'var(--amber)';
+    const manquant = criteres.filter(c => !c.ok).map(c => c.label);
+    tip.textContent = 'Manque : ' + manquant.slice(0, 2).join(', ');
+  } else {
+    bar.style.background = 'var(--coral)';
+    pctEl.style.color = 'var(--coral)';
+    const manquant = criteres.filter(c => !c.ok).map(c => c.label);
+    tip.textContent = 'À compléter : ' + manquant.slice(0, 2).join(', ');
+  }
+}
+
+function afficherBlocs() {
+  document.getElementById("blocs-container").innerHTML = blocs.map((b, bi) => `
+    <div class="bloc-comp">
+      <div class="bloc-titre"><span>${b.titre}</span><button onclick="supprimerBloc(${bi})">🗑</button></div>
+      <div class="tags">
+        ${(b.items||[]).map((item,ii) => `<span class="tag">${item}<button onclick="supprimerItem(${bi},${ii})">×</button></span>`).join("")}
+      </div>
+      <div class="tag-input">
+        <input type="text" placeholder="Ajouter..." id="inp-${bi}" onkeydown="if(event.key==='Enter')ajouterItemBloc(${bi})">
+        <button class="btn btn-primary btn-sm" onclick="ajouterItemBloc(${bi})">+</button>
+      </div>
+    </div>`).join("");
+}
+
+function afficherSkills() {
+  document.getElementById("skills-list").innerHTML = softSkills.map((s,i) =>
+    `<span class="skill-tag">${s}<button onclick="supprimerSkill(${i})">×</button></span>`).join("");
+}
+
+function afficherPro() {
+  const pros = experiencesExtra.filter(e => e.type === 'professionnel');
+  document.getElementById("pro-list").innerHTML = pros.length === 0
+    ? '<div style="color:var(--text2);font-size:0.82rem;">Aucune expérience professionnelle enregistrée.</div>'
+    : pros.map((e, i) => {
+        const globalIdx = experiencesExtra.indexOf(e);
+        const tech = (e.technologies||[]).map(t => `<span class="skill-tag" style="font-size:0.7rem;padding:2px 7px;">${t}</span>`).join('');
+        return `<div class="exp-card">
+          <div class="exp-header">
+            <div>
+              <div class="exp-titre-txt">💼 ${e.titre}</div>
+              <div class="exp-meta">${e.lieu||''} · ${e.periode||''}</div>
+            </div>
+            <button class="btn btn-danger btn-sm" onclick="supprimerExpExtra(${globalIdx})">×</button>
+          </div>
+          <div class="exp-desc">${e.description||''}</div>
+          ${tech ? `<div style="margin-top:6px;">${tech}</div>` : ''}
+        </div>`;
+      }).join("");
+}
+
+function afficherExtra() {
+  const extras = experiencesExtra.filter(e => e.type !== 'professionnel');
+  document.getElementById("extra-list").innerHTML = extras.length === 0
+    ? '<div style="color:var(--text2);font-size:0.82rem;">Aucune expérience extrascolaire enregistrée.</div>'
+    : extras.map((e) => {
+        const globalIdx = experiencesExtra.indexOf(e);
+        return `<div class="exp-card">
+          <div class="exp-header">
+            <div><div class="exp-titre-txt">${e.titre}</div><div class="exp-meta">${e.lieu||''} · ${e.periode||''}</div></div>
+            <button class="btn btn-danger btn-sm" onclick="supprimerExpExtra(${globalIdx})">×</button>
+          </div>
+          <div class="exp-desc">${e.description||''}</div>
+        </div>`;
+      }).join("");
+}
+
+function afficherLangues() {
+  document.getElementById("lang-list").innerHTML = langues.map((l,i) => {
+    const txt = typeof l==="object" ? l.langue+" — "+l.niveau : l;
+    return `<span class="skill-tag">${txt}<button onclick="supprimerLang(${i})">×</button></span>`;
+  }).join("");
+}
+
+function afficherInterets() {
+  document.getElementById("interet-list").innerHTML = interets.map((it,i) =>
+    `<span class="skill-tag">${it}<button onclick="supprimerInteret(${i})">×</button></span>`).join("");
+}
+
+function supprimerBloc(bi){blocs.splice(bi,1);afficherBlocs();}
+function supprimerItem(bi,ii){blocs[bi].items.splice(ii,1);afficherBlocs();}
+function supprimerSkill(i){softSkills.splice(i,1);afficherSkills();}
+function supprimerExpExtra(i){experiencesExtra.splice(i,1);afficherPro();afficherExtra();}
+function supprimerExtra(i){experiencesExtra.splice(i,1);afficherExtra();}  // compat
+function supprimerLang(i){langues.splice(i,1);afficherLangues();}
+function supprimerInteret(i){interets.splice(i,1);afficherInterets();}
+
+function ajouterItemBloc(bi) {
+  const inp = document.getElementById("inp-"+bi);
+  const val = inp.value.trim(); if(!val) return;
+  if(!blocs[bi].items) blocs[bi].items=[];
+  if(!blocs[bi].items.includes(val)) blocs[bi].items.push(val);
+  inp.value=""; afficherBlocs();
+}
+function ajouterBloc() {
+  const titre=document.getElementById("new-bloc-titre").value.trim();
+  const items=document.getElementById("new-bloc-items").value.split(",").map(s=>s.trim()).filter(Boolean);
+  if(!titre) return;
+  blocs.push({titre,items});
+  document.getElementById("new-bloc-titre").value="";document.getElementById("new-bloc-items").value="";
+  afficherBlocs();
+}
+function ajouterSkill() {
+  const val=document.getElementById("new-skill").value.trim();
+  if(!val||softSkills.includes(val)) return;
+  softSkills.push(val); document.getElementById("new-skill").value=""; afficherSkills();
+}
+function ajouterPro() {
+  const titre=document.getElementById("pro-titre").value.trim(); if(!titre) return;
+  experiencesExtra.push({
+    type: 'professionnel',
+    titre,
+    lieu: document.getElementById("pro-lieu").value.trim(),
+    periode: document.getElementById("pro-periode").value.trim(),
+    description: document.getElementById("pro-desc").value.trim(),
+    technologies: []
+  });
+  ["pro-titre","pro-lieu","pro-periode","pro-desc"].forEach(id=>document.getElementById(id).value="");
+  afficherPro();
+}
+function ajouterExtra() {
+  const titre=document.getElementById("ex-titre").value.trim(); if(!titre) return;
+  experiencesExtra.push({titre,lieu:document.getElementById("ex-lieu").value.trim(),
+    periode:document.getElementById("ex-periode").value.trim(),description:document.getElementById("ex-desc").value.trim()});
+  ["ex-titre","ex-lieu","ex-periode","ex-desc"].forEach(id=>document.getElementById(id).value="");
+  afficherExtra();
+}
+function ajouterLang() {
+  const val=document.getElementById("new-lang").value.trim(); if(!val) return;
+  const parts=val.split(" "); const niveau=parts.length>1?parts.pop():"";
+  langues.push({langue:parts.join(" "),niveau}); document.getElementById("new-lang").value=""; afficherLangues();
+}
+function ajouterInteret() {
+  const val=document.getElementById("new-interet").value.trim();
+  if(!val||interets.includes(val)) return;
+  interets.push(val); document.getElementById("new-interet").value=""; afficherInterets();
+}
+
+async function sauvegarderInfos() {
+  profil.nom = document.getElementById("p-nom").value;
+  profil.titre_poste = document.getElementById("p-titre").value;
+  profil.email = document.getElementById("p-email").value;
+  profil.telephone = document.getElementById("p-tel").value;
+  profil.linkedin = document.getElementById("p-linkedin").value;
+  profil.github = document.getElementById("p-github").value;
+  profil.localisation = document.getElementById("p-loc").value;
+  profil.bio = document.getElementById("p-bio").value;
+  await fetch("/api/profil",{method:"PUT",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(profil)});
+  toast("Informations sauvegardées !");
+  calculerCompletion();
+}
+async function sauvegarderBlocs() {
+  await fetch("/api/profil",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({competences_blocs:blocs})});
+  toast("Compétences sauvegardées !");
+}
+async function sauvegarderSkills() {
+  await fetch("/api/profil",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({soft_skills:softSkills})});
+  toast("Soft skills sauvegardés !");
+}
+async function sauvegarderExtra() {
+  await fetch("/api/profil",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({experiences_extra:experiencesExtra})});
+  toast("Expériences sauvegardées !");
+}
+async function sauvegarderLangs() {
+  await fetch("/api/profil",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({langues})});
+  toast("Langues sauvegardées !");
+}
+async function sauvegarderInterets() {
+  await fetch("/api/profil",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({centres_interet:interets})});
+  toast("Centres d'intérêt sauvegardés !");
+}
+
+async function chargerPropositions() {
+  const r = await fetch("/api/profil/competences/proposees");
+  const props = await r.json();
+  const section = document.getElementById("props-section");
+  if(!props.length){section.style.display="none";return;}
+  section.style.display="block";
+  document.getElementById("props-count").textContent=props.length;
+  document.getElementById("props-list").innerHTML=props.map(p=>`
+    <div class="prop-card">
+      <div class="prop-title">Projet : ${p.projet_titre}</div>
+      <div class="tags">${p.competences.map(c=>`<span class="tag" style="border-color:var(--amber);color:var(--amber);">${c}</span>`).join("")}</div>
+      <div class="prop-actions">
+        <button class="btn btn-sm" style="background:#14532d33;color:var(--green);border:1px solid var(--green);" onclick="valider(${p.id})">✓ Valider</button>
+        <button class="btn btn-danger btn-sm" onclick="rejeter(${p.id})">✗ Rejeter</button>
+      </div>
+    </div>`).join("");
+}
+async function valider(id) {
+  const r=await fetch("/api/profil/competences/valider/"+id,{method:"POST"});
+  const data=await r.json();
+  toast("Ajoutées : "+(data.ajoutees||[]).join(", ")||"Déjà présentes"); charger();
+}
+async function rejeter(id) {
+  await fetch("/api/profil/competences/rejeter/"+id,{method:"POST"});
+  toast("Rejetées."); charger();
+}
+function toast(msg) {
+  const el=document.getElementById("toast-profil");
+  el.textContent="✓ "+msg; el.style.display="block";
+  setTimeout(()=>el.style.display="none",3000);
+}
+charger();
+</script>
+{% endblock %}

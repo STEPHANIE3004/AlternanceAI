@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% set page = "contacts" %}
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+  <div class="page-title">Contacts & Réseau</div>
+  <button class="btn btn-primary" onclick="showModal('modal-add-contact')">+ Ajouter contact</button>
+</div>
+<div class="page-sub">{{ contacts|length }} contacts dans ton réseau</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;">
+  {% for c in contacts %}
+  <div class="card" id="contact-{{ c.id }}">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+      <div style="width:44px;height:44px;border-radius:50%;background:var(--bg3);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.9rem;color:var(--purple-light);flex-shrink:0;">
+        {{ (c.prenom or c.nom or '?')[0] }}{{ (c.nom or '')[0] if c.prenom else '' }}
+      </div>
+      <div>
+        <div style="font-weight:600;color:var(--text)">{{ c.prenom or '' }} {{ c.nom or '' }}</div>
+        <div style="font-size:0.78rem;color:var(--text3);">{{ c.poste or '' }}{% if c.entreprise %} · {{ c.entreprise }}{% endif %}</div>
+      </div>
+    </div>
+    <div style="font-size:0.78rem;color:var(--text3);display:flex;flex-direction:column;gap:4px;">
+      {% if c.email %}<div>✉ <a href="mailto:{{ c.email }}" style="color:var(--purple-light);">{{ c.email }}</a></div>{% endif %}
+      {% if c.linkedin %}<div>in <a href="{{ c.linkedin }}" target="_blank" style="color:var(--purple-light);">LinkedIn</a></div>{% endif %}
+      {% if c.date_contact %}<div>Contact le {{ c.date_contact }}</div>{% endif %}
+      {% if c.source %}<div style="font-size:0.72rem;color:var(--text3);">Source : {{ c.source }}</div>{% endif %}
+    </div>
+    {% if c.notes %}<div style="margin-top:10px;font-size:0.78rem;color:var(--text2);padding:8px;background:var(--bg);border-radius:var(--radius-sm);">{{ c.notes }}</div>{% endif %}
+
+    <!-- Historique messages -->
+    <div id="msgs-{{ c.id }}" class="msgs-container" style="margin-top:12px;display:none;"></div>
+
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-sm btn-secondary" onclick="toggleMessages({{ c.id }})">✉ Messages</button>
+      <button class="btn btn-sm btn-secondary" onclick="genererMessageContact('{{ c.prenom }}','{{ c.nom }}','{{ c.poste }}','{{ c.entreprise }}')">✦ Nouveau message</button>
+    </div>
+  </div>
+  {% endfor %}
+  {% if not contacts %}
+  <div style="grid-column:1/-1;text-align:center;color:var(--text3);padding:40px;">
+    Aucun contact. Ajoute tes contacts RH et alumni ESIEA, ou utilise Claude MCP pour traiter tes contacts LinkedIn.
+  </div>
+  {% endif %}
+</div>
+
+<!-- Modal message LinkedIn -->
+<div class="modal-overlay" id="modal-message">
+  <div class="modal">
+    <div class="modal-title">Message LinkedIn</div>
+    <div class="loading" id="loading-msg"><div class="spinner"></div> Génération...</div>
+    <div class="ai-output" id="msg-output" style="margin-bottom:16px;white-space:pre-wrap;"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <button class="btn btn-secondary" onclick="hideModal('modal-message')">Fermer</button>
+      <button class="btn btn-primary" onclick="copierMsg()">Copier</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal marquer répondu -->
+<div class="modal-overlay" id="modal-repondu">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-title">Marquer comme répondu</div>
+    <div class="form-group" style="margin-bottom:20px;">
+      <label>Note de réponse <span style="color:var(--text3);font-weight:400;">(facultatif)</span></label>
+      <input id="repondu-note" placeholder='Ex : "Intéressé, m&apos;a demandé CV"' style="margin-top:4px;">
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <button class="btn btn-secondary" onclick="hideModal('modal-repondu')">Annuler</button>
+      <button class="btn btn-primary" onclick="confirmerRepondu()">Confirmer ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal ajouter contact -->
+<div class="modal-overlay" id="modal-add-contact">
+  <div class="modal">
+    <div class="modal-title">Ajouter un contact</div>
+    <div class="form-grid">
+      <div class="form-row">
+        <div class="form-group"><label>Prénom</label><input id="ct-prenom"></div>
+        <div class="form-group"><label>Nom</label><input id="ct-nom"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Poste</label><input id="ct-poste" placeholder="Responsable RH..."></div>
+        <div class="form-group"><label>Entreprise</label><input id="ct-entreprise" placeholder="Thales..."></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Email</label><input id="ct-email" type="email"></div>
+        <div class="form-group"><label>LinkedIn URL</label><input id="ct-linkedin"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Source</label>
+          <select id="ct-source"><option>LinkedIn</option><option>Forum ESIEA</option><option>Salon Alternance</option><option>Email</option><option>Recommandation</option><option>Autre</option></select>
+        </div>
+        <div class="form-group"><label>Date de contact</label><input type="date" id="ct-date"></div>
+      </div>
+      <div class="form-group"><label>Notes</label><textarea id="ct-notes" placeholder="Comment vous vous êtes rencontrés, sujets échangés..."></textarea></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;">
+      <button class="btn btn-secondary" onclick="hideModal('modal-add-contact')">Annuler</button>
+      <button class="btn btn-primary" onclick="ajouterContact()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<style>
+.msgs-container{border-top:1px solid var(--border2);padding-top:10px;}
+.msg-item{background:var(--bg);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:10px;margin-bottom:8px;font-size:0.78rem;}
+.msg-type{font-size:0.68rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:4px;}
+.msg-type.premier_message{color:var(--purple-light);}
+.msg-type.relance_1{color:var(--amber, #fbbf24);}
+.msg-type.relance_2{color:var(--coral, #f87171);}
+.msg-date{font-size:0.68rem;color:var(--text3);margin-top:4px;}
+.msg-content{color:var(--text2);white-space:pre-wrap;line-height:1.5;}
+.msgs-empty{font-size:0.75rem;color:var(--text3);font-style:italic;padding:8px 0;}
+</style>
+
+<script>
+document.getElementById('ct-date').value=new Date().toISOString().split('T')[0];
+
+async function ajouterContact(){
+  const d={prenom:document.getElementById('ct-prenom').value,nom:document.getElementById('ct-nom').value,
+    poste:document.getElementById('ct-poste').value,entreprise:document.getElementById('ct-entreprise').value,
+    email:document.getElementById('ct-email').value,linkedin:document.getElementById('ct-linkedin').value,
+    source:document.getElementById('ct-source').value,date_contact:document.getElementById('ct-date').value,
+    notes:document.getElementById('ct-notes').value};
+  await api('/api/contact','POST',d);
+  hideModal('modal-add-contact');
+  location.reload();
+}
+
+async function genererMessageContact(prenom,nom,poste,entreprise){
+  showModal('modal-message');
+  document.getElementById('loading-msg').classList.add('show');
+  document.getElementById('msg-output').textContent='';
+  const d=await api('/api/generer-message-contact','POST',{prenom,nom,poste,entreprise,objectif:'prise de contact pour alternance SEA septembre 2026'});
+  document.getElementById('loading-msg').classList.remove('show');
+  const msg = d.message || d.text || d.prompt || '';
+  document.getElementById('msg-output').textContent = msg || 'Erreur : aucun message généré';
+  if(d.mode==='manual') toast('Mode manuel : copie ce prompt dans Gemini ou Claude','info',5000);
+}
+
+function copierMsg(){
+  navigator.clipboard.writeText(document.getElementById('msg-output').textContent)
+    .then(()=>toast('Message copié !','success'))
+    .catch(()=>toast('Erreur de copie','error'));
+}
+
+const msgsCache = {};
+async function toggleMessages(contactId) {
+  const container = document.getElementById('msgs-' + contactId);
+  if (container.style.display !== 'none') {
+    container.style.display = 'none';
+    return;
+  }
+  container.style.display = 'block';
+  if (msgsCache[contactId]) {
+    renderMessages(contactId, msgsCache[contactId]);
+    return;
+  }
+  container.innerHTML = '<div class="msgs-empty">Chargement...</div>';
+  try {
+    const res = await fetch('/api/contact/' + contactId + '/messages');
+    const msgs = await res.json();
+    msgsCache[contactId] = msgs;
+    renderMessages(contactId, msgs);
+  } catch(e) {
+    container.innerHTML = '<div class="msgs-empty">Erreur de chargement</div>';
+  }
+}
+
+function renderMessages(contactId, msgs) {
+  const container = document.getElementById('msgs-' + contactId);
+  if (!msgs.length) {
+    container.innerHTML = '<div class="msgs-empty">Aucun message enregistre. Utilise Claude MCP pour generer et sauvegarder des messages.</div>';
+    return;
+  }
+  const typeLabels = {premier_message:'Premier message', relance_1:'Relance 1', relance_2:'Relance 2'};
+  container.innerHTML = msgs.map(m => `
+    <div class="msg-item" id="msg-item-${m.id}">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+        <div class="msg-type ${m.type || 'premier_message'}">${typeLabels[m.type] || m.type || 'Message'}</div>
+        ${m.reponse
+          ? `<span style="font-size:0.65rem;background:#002d1a;color:var(--green);padding:2px 8px;border-radius:99px;">✓ Répondu</span>`
+          : `<button class="btn btn-sm btn-secondary" style="font-size:0.65rem;padding:2px 8px;" onclick="marquerRepondu(${m.id},${contactId})">Marquer répondu</button>`
+        }
+      </div>
+      <div class="msg-content">${escapeHtml(m.contenu || '')}</div>
+      ${m.reponse ? `<div style="margin-top:6px;padding:6px;background:var(--bg3);border-radius:4px;font-size:0.75rem;color:var(--green);">Réponse : ${escapeHtml(m.reponse)}</div>` : ''}
+      ${m.contexte ? '<div class="msg-date">Contexte : ' + escapeHtml(m.contexte) + '</div>' : ''}
+      <div class="msg-date">${m.date_envoi || m.created_at || ''}</div>
+    </div>
+  `).join('');
+}
+
+// Variables pour la modal "marquer répondu"
+let _reponduMsgId = null;
+let _reponduContactId = null;
+
+function marquerRepondu(msgId, contactId) {
+  _reponduMsgId = msgId;
+  _reponduContactId = contactId;
+  document.getElementById('repondu-note').value = '';
+  showModal('modal-repondu');
+  setTimeout(()=>document.getElementById('repondu-note').focus(), 100);
+}
+
+async function confirmerRepondu() {
+  const reponse = document.getElementById('repondu-note').value.trim();
+  hideModal('modal-repondu');
+  await api('/api/contact/message/' + _reponduMsgId + '/reponse', 'POST', {
+    reponse,
+    date_reponse: new Date().toISOString().split('T')[0]
+  });
+  toast('Réponse enregistrée ✓', 'success');
+  // Invalider cache et recharger
+  delete msgsCache[_reponduContactId];
+  const container = document.getElementById('msgs-' + _reponduContactId);
+  container.innerHTML = '<div class="msgs-empty">Mise à jour...</div>';
+  const res = await fetch('/api/contact/' + _reponduContactId + '/messages');
+  const msgs = await res.json();
+  msgsCache[_reponduContactId] = msgs;
+  renderMessages(_reponduContactId, msgs);
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+</script>
+{% endblock %}

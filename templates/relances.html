@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% set page = "relances" %}
+{% block content %}
+<div class="page-title">Relances</div>
+<div class="page-sub">{{ relances|length }} relance(s) en attente · Règle : J+14 après envoi, J+28 pour la 2ème</div>
+
+<!-- Timeline des prochains événements -->
+<div class="card" style="margin-bottom:20px;" id="timeline-card">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+    <div class="card-title">📅 Calendrier des actions</div>
+    <span style="font-size:0.72rem;color:var(--text3);" id="timeline-subtitle"></span>
+  </div>
+  <div id="timeline-content">
+    <div style="color:var(--text3);font-size:0.82rem;">Chargement...</div>
+  </div>
+</div>
+
+{% if not relances %}
+<div class="alert alert-success">Aucune relance due pour l'instant. Bien joué !</div>
+{% endif %}
+
+{% for r in relances %}
+<div class="card" style="margin-bottom:12px;">
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;">
+    <div style="flex:1;">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+        <span style="font-size:1rem;font-weight:700;color:var(--text)">{{ r.entreprise }}</span>
+        <span class="badge badge-relance1">{% if not r.date_relance1 %}Relance 1 due{% else %}Relance 2 due{% endif %}</span>
+      </div>
+      <div style="font-size:0.83rem;color:var(--text2);">{{ r.poste }}</div>
+      <div style="font-size:0.75rem;color:var(--text3);margin-top:4px;font-family:'JetBrains Mono';">
+        Envoyé le {{ r.date_postule }}
+        {% if r.contact_nom %} · Contact : {{ r.contact_nom }}{% endif %}
+        {% if r.contact_email %} ({{ r.contact_email }}){% endif %}
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-shrink:0;">
+      <button class="btn btn-secondary btn-sm" onclick="genererRelance({{ r.id }},'{{ r.entreprise }}','{{ r.poste }}','{{ r.date_postule }}','{{ r.contact_nom }}',{% if not r.date_relance1 %}1{% else %}2{% endif %})">✦ Générer email</button>
+    </div>
+  </div>
+
+  <!-- Zone email générée -->
+  <div id="relance-{{ r.id }}" style="display:none;margin-top:14px;border-top:1px solid var(--border);padding-top:14px;">
+    <div class="loading" id="loading-r{{ r.id }}"><div class="spinner"></div> Génération du mail...</div>
+    <div class="ai-output" id="email-{{ r.id }}" style="margin-bottom:12px;"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+      <div class="form-group"><label>Ton email Gmail</label><input id="from-{{ r.id }}" placeholder="stephanie@gmail.com"></div>
+      <div class="form-group"><label>Mot de passe d'application</label><input type="password" id="pwd-{{ r.id }}" placeholder="xxxx xxxx xxxx xxxx"></div>
+      <div class="form-group"><label>Email destinataire</label><input id="to-{{ r.id }}" value="{{ r.contact_email or '' }}" placeholder="recruteur@entreprise.fr"></div>
+      <div class="form-group"><label>Objet</label><input id="obj-{{ r.id }}" placeholder="Relance candidature..."></div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-primary btn-sm" onclick="envoyerEmail({{ r.id }})">Envoyer via Gmail</button>
+      <button class="btn btn-secondary btn-sm" onclick="copierEmail({{ r.id }})">Copier le texte</button>
+    </div>
+    <div class="loading" id="loading-send-{{ r.id }}" style="margin-top:8px;"><div class="spinner"></div> Envoi en cours...</div>
+    <div id="sent-{{ r.id }}" class="alert alert-success" style="display:none;margin-top:8px;">Email envoyé !</div>
+  </div>
+</div>
+{% endfor %}
+
+<script>
+// ─── Timeline ─────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async()=>{
+  try {
+    const data = await api('/api/evenements');
+    const events = data.evenements || [];
+    const container = document.getElementById('timeline-content');
+    const subtitle = document.getElementById('timeline-subtitle');
+    if(!events.length){
+      container.innerHTML='<div style="color:var(--text3);font-size:0.82rem;text-align:center;padding:12px;">Aucun événement à venir. Tout est à jour !</div>';
+      return;
+    }
+    subtitle.textContent = events.length + ' événement(s)';
+    const today = new Date().toISOString().slice(0,10);
+    const TYPE_STYLE = {
+      'Relance 1':  {icon:'📨', color:'var(--amber)', bg:'#2d1f0044'},
+      'Relance 2':  {icon:'📬', color:'var(--coral)', bg:'#2d000044'},
+      'Entretien':  {icon:'🎯', color:'var(--teal)',  bg:'#002d2044'},
+    };
+    container.innerHTML = `<div style="display:flex;gap:0;overflow-x:auto;padding-bottom:8px;">
+      ${events.slice(0,12).map(e=>{
+        const st = TYPE_STYLE[e.type_event] || {icon:'📌',color:'var(--text2)',bg:'#1a1a2e'};
+        const date = e.date_event || '?';
+        const isPast = e.is_past;
+        const isToday = date === today;
+        const label = isToday ? 'Aujourd\'hui' : date;
+        const opacity = isPast ? '0.45' : '1';
+        return `<div style="min-width:160px;margin-right:10px;border:1px solid ${st.color}44;border-radius:8px;padding:10px 12px;background:${st.bg};opacity:${opacity};flex-shrink:0;${isToday?'border-color:'+st.color+';box-shadow:0 0 8px '+st.color+'44;':''}">
+          <div style="font-size:1.1rem;margin-bottom:4px;">${st.icon}</div>
+          <div style="font-size:0.7rem;font-family:'JetBrains Mono';color:${isToday?st.color:'var(--text3)'};margin-bottom:4px;font-weight:${isToday?700:400};">${label}</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);margin-bottom:2px;">${e.entreprise}</div>
+          <div style="font-size:0.72rem;color:var(--text3);margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${e.poste}</div>
+          <div style="font-size:0.7rem;padding:2px 6px;border-radius:10px;display:inline-block;background:${st.color}22;color:${st.color};">${e.type_event}</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  } catch(e){ document.getElementById('timeline-card').style.display='none'; }
+});
+
+async function genererRelance(id,entreprise,poste,date,contact,num){
+  document.getElementById('relance-'+id).style.display='block';
+  document.getElementById('loading-r'+id).classList.add('show');
+  const d=await api('/api/generer-relance','POST',{candidature_id:id,entreprise,poste,date_postule:date,contact_nom:contact,numero:num});
+  document.getElementById('loading-r'+id).classList.remove('show');
+  // d.text = email généré (mode auto Gemini), d.prompt = prompt à copier (mode manuel)
+  const email = d.text || d.prompt || '';
+  document.getElementById('email-'+id).textContent=email;
+  if(!email){toast('Aucune clé IA configurée. Configure Gemini dans /config','error');return;}
+  if(d.mode==='manual'){toast('Mode manuel : copie ce prompt dans Gemini ou Claude','info',5000);}
+  // Parse objet depuis le texte généré
+  const lines=email.split('\n');
+  const objetLine=lines.find(l=>l.toUpperCase().startsWith('OBJET:') || l.toUpperCase().startsWith('OBJET :'));
+  if(objetLine) document.getElementById('obj-'+id).value=objetLine.replace(/OBJET\s*:/i,'').trim();
+}
+
+async function envoyerEmail(id){
+  const emailText=document.getElementById('email-'+id).textContent;
+  if(!emailText){toast('Génère d\'abord l\'email','error');return;}
+  // Séparer objet et corps (lignes après l'objet)
+  const lines=emailText.split('\n');
+  const objetIdx=lines.findIndex(l=>l.toUpperCase().startsWith('OBJET'));
+  const body=objetIdx>=0 ? lines.slice(objetIdx+2).join('\n').trim() : emailText;
+  const d={
+    candidature_id:id,
+    from_email:document.getElementById('from-'+id).value,
+    app_password:document.getElementById('pwd-'+id).value,
+    to_email:document.getElementById('to-'+id).value,
+    subject:document.getElementById('obj-'+id).value,
+    body:body,
+    numero_relance:parseInt(document.getElementById('email-'+id).dataset.num||'1')
+  };
+  if(!d.from_email){toast('Saisis ton adresse Gmail','error');return;}
+  if(!d.app_password){toast('Saisis ton mot de passe d\'application Gmail','error');return;}
+  if(!d.to_email){toast('Saisis l\'email du destinataire','error');return;}
+  document.getElementById('loading-send-'+id).classList.add('show');
+  const r=await api('/api/envoyer-email','POST',d);
+  document.getElementById('loading-send-'+id).classList.remove('show');
+  if(r.success){
+    document.getElementById('sent-'+id).style.display='block';
+    toast('Email envoyé avec succès !','success');
+  } else {
+    toast('Erreur envoi : '+(r.error||'Vérifie tes identifiants Gmail'),'error',5000);
+  }
+}
+function copierEmail(id){
+  navigator.clipboard.writeText(document.getElementById('email-'+id).textContent);
+  toast('Email copié !','success');
+}
+</script>
+{% endblock %}

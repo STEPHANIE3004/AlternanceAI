@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% set page = "journal" %}
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+  <div class="page-title">Journal de recherche</div>
+  <div style="display:flex;gap:8px;">
+    <select onchange="filtrerJournal(this.value)" style="font-size:0.8rem;padding:6px 10px;">
+      <option value="">Tous les ressentis</option>
+      <option value="positif">😊 Positif</option>
+      <option value="neutre">😐 Neutre</option>
+      <option value="négatif">😔 Négatif</option>
+    </select>
+    <button class="btn btn-primary" onclick="showModal('modal-add-entry')">+ Nouvelle entrée</button>
+  </div>
+</div>
+<div class="page-sub">{{ entrees|length }} entrée(s) · Analyse de sentiment IA automatique</div>
+
+<div id="journal-list" style="display:flex;flex-direction:column;gap:10px;">
+  {% for e in entrees %}
+  <div class="card journal-card" data-sentiment="{{ e.sentiment or 'neutre' }}" style="border-left:3px solid {% if e.sentiment=='positif' %}var(--green){% elif e.sentiment=='négatif' %}var(--coral){% else %}var(--border2){% endif %};">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span style="font-size:0.75rem;font-family:'JetBrains Mono';color:var(--text3);">{{ e.date }}</span>
+        <span class="badge" style="background:var(--bg3);color:var(--text2);">{{ e.type }}</span>
+        {% if e.sentiment %}
+        <span style="font-size:0.75rem;padding:2px 8px;border-radius:99px;background:{% if e.sentiment=='positif' %}#002d1a{% elif e.sentiment=='négatif' %}#2d0a0a{% else %}var(--bg3){% endif %};color:{% if e.sentiment=='positif' %}var(--green){% elif e.sentiment=='négatif' %}var(--coral){% else %}var(--text3){% endif %};">
+          {{ '😊' if e.sentiment=='positif' else '😔' if e.sentiment=='négatif' else '😐' }} {{ e.sentiment }}
+        </span>
+        {% endif %}
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-weight:600;font-size:0.9rem;color:var(--text)">{{ e.titre or '' }}</span>
+        <button class="btn btn-sm" style="color:var(--coral);background:transparent;border:none;cursor:pointer;padding:2px 6px;font-size:1rem;" onclick="demanderSuppressionEntree({{ e.id }})" title="Supprimer">✕</button>
+      </div>
+    </div>
+    <div style="font-size:0.83rem;color:var(--text2);line-height:1.6;white-space:pre-wrap;">{{ e.contenu }}</div>
+  </div>
+  {% endfor %}
+  {% if not entrees %}
+  <div style="text-align:center;color:var(--text3);padding:48px;">
+    <div style="font-size:1.5rem;margin-bottom:8px;">📓</div>
+    Commence à noter tes ressentis après chaque entretien ou semaine de recherche.<br>
+    <span style="font-size:0.78rem;">Gemini analyse automatiquement le sentiment de chaque entrée.</span>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Modal confirmation suppression journal -->
+<div class="modal-overlay" id="modal-confirm-journal">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-title" style="color:var(--coral);">🗑 Supprimer cette entrée ?</div>
+    <p style="color:var(--text2);font-size:0.88rem;margin:12px 0 20px;">Cette action est irréversible. L'entrée sera définitivement supprimée.</p>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <button class="btn btn-secondary" onclick="hideModal('modal-confirm-journal')">Annuler</button>
+      <button class="btn" style="background:var(--coral);color:#fff;" onclick="confirmerSuppressionEntree()">Supprimer</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-add-entry">
+  <div class="modal">
+    <div class="modal-title">Nouvelle entrée journal</div>
+    <div class="form-grid">
+      <div class="form-row">
+        <div class="form-group"><label>Date</label><input type="date" id="j-date"></div>
+        <div class="form-group"><label>Type</label>
+          <select id="j-type">
+            <option>retour entretien</option>
+            <option>bilan semaine</option>
+            <option>apprentissage</option>
+            <option>ressenti</option>
+            <option>objectif</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label>Titre</label><input id="j-titre" placeholder="Entretien Thales - 26 mars..."></div>
+      <div class="form-group"><label>Ce que tu veux noter</label>
+        <textarea id="j-contenu" style="min-height:160px;" placeholder="Comment s'est passé l'entretien ? Ce qui a bien marché, ce qui a coincé, ce que tu retiens..."></textarea>
+      </div>
+    </div>
+    <!-- Feedback IA après enregistrement -->
+    <div id="j-feedback" style="display:none;margin-top:12px;padding:12px;background:var(--bg);border-radius:var(--radius-sm);border:1px solid var(--border2);font-size:0.82rem;color:var(--text2);"></div>
+    <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;">
+      <button class="btn btn-secondary" onclick="hideModal('modal-add-entry');location.reload()">Fermer</button>
+      <button class="btn btn-primary" id="j-save-btn" onclick="ajouterEntree()">✦ Enregistrer + Analyser</button>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('j-date').value=new Date().toISOString().split('T')[0];
+
+async function ajouterEntree(){
+  const d={
+    date:document.getElementById('j-date').value,
+    type:document.getElementById('j-type').value,
+    titre:document.getElementById('j-titre').value,
+    contenu:document.getElementById('j-contenu').value
+  };
+  if(!d.contenu){toast('Ajoute du contenu avant d\'enregistrer','error');return;}
+  const btn=document.getElementById('j-save-btn');
+  btn.disabled=true; btn.textContent='Analyse en cours...';
+  const res=await api('/api/journal','POST',d);
+  btn.disabled=false; btn.textContent='✦ Enregistrer + Analyser';
+  // Afficher le feedback de sentiment
+  const fb=document.getElementById('j-feedback');
+  if(res.sentiment){
+    const icons={positif:'😊',neutre:'😐','négatif':'😔'};
+    const colors={positif:'var(--green)',neutre:'var(--text3)','négatif':'var(--coral)'};
+    fb.style.display='block';
+    fb.innerHTML=`<span style="color:${colors[res.sentiment]||'var(--text3)'};font-weight:600;">${icons[res.sentiment]||''} Sentiment détecté : ${res.sentiment}</span><br><span style="font-size:0.75rem;color:var(--text3);">Ferme pour voir l'entrée ajoutée.</span>`;
+  }
+}
+
+let _supprimerEntreeId = null;
+function demanderSuppressionEntree(id){
+  _supprimerEntreeId = id;
+  showModal('modal-confirm-journal');
+}
+async function confirmerSuppressionEntree(){
+  if(!_supprimerEntreeId) return;
+  hideModal('modal-confirm-journal');
+  await api('/api/journal/'+_supprimerEntreeId,'DELETE');
+  location.reload();
+}
+
+function filtrerJournal(val){
+  document.querySelectorAll('.journal-card').forEach(card=>{
+    if(!val) card.style.display='';
+    else card.style.display=card.dataset.sentiment===val?'':'none';
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,471 @@
+{% extends "base.html" %}
+{% set page = "dashboard" %}
+{% block content %}
+<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;">
+  <div>
+    <div class="page-title">Bonjour Stéphanie 👋</div>
+    <div class="page-sub">Alternance SEA 24 mois — Septembre 2026 · Montrouge (92)</div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    {% if not claude_ok and not gemini_ok %}
+    <a href="/config" class="btn btn-secondary btn-sm" style="border-color:var(--amber);color:var(--amber);">⚡ Config API</a>
+    {% else %}
+    <span style="font-size:0.75rem;padding:4px 12px;border-radius:20px;background:var(--bg3);border:1px solid var(--green)33;color:var(--green);">
+      {% if claude_ok %}✦ Claude{% elif gemini_ok %}◈ Gemini{% endif %} actif
+    </span>
+    {% endif %}
+    <button class="btn btn-primary btn-sm" onclick="showModal('modal-add-cand')">+ Candidature</button>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stats-grid" style="margin-bottom:20px;">
+  <div class="stat-card">
+    <div class="stat-val" style="color:var(--purple-light)">{{ stats.total }}</div>
+    <div class="stat-label">Total candidatures</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-val" style="color:var(--teal)">{{ stats.entretiens }}</div>
+    <div class="stat-label">Entretiens</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-val" style="color:var(--amber)">{{ stats.relances_dues }}</div>
+    <div class="stat-label">Relances dues</div>
+    {% if stats.relances_dues > 0 %}
+    <a href="/relances" style="font-size:0.68rem;color:var(--amber);text-decoration:none;">Voir →</a>
+    {% endif %}
+  </div>
+  <div class="stat-card">
+    <div class="stat-val" style="color:var(--green)">{{ stats.acceptees }}</div>
+    <div class="stat-label">Acceptées</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-val" style="color:var(--text2)">{{ stats.contacts }}</div>
+    <div class="stat-label">Contacts réseau</div>
+  </div>
+</div>
+
+<!-- Objectif + Actions rapides -->
+<div style="display:grid;grid-template-columns:1fr auto;gap:16px;margin-bottom:20px;">
+  <div>
+    {% if objectif %}
+    <div class="card" style="padding:16px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div class="card-title">Objectif de la semaine</div>
+        <button class="btn btn-secondary btn-sm" onclick="showModal('modal-objectif')">Modifier</button>
+      </div>
+      <div style="font-size:0.85rem;color:var(--text2);margin-bottom:8px;">
+        <span style="color:var(--purple-light);font-weight:700;font-size:1.1rem;">{{ objectif.candidatures_envoyees or 0 }}</span>
+        <span style="color:var(--text3);"> / {{ objectif.objectif_candidatures }} candidatures envoyées</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:{{ [((objectif.candidatures_envoyees or 0) / objectif.objectif_candidatures * 100)|int, 100]|min }}%"></div>
+      </div>
+    </div>
+    {% else %}
+    <div class="alert alert-warning" style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;">
+      <span>📌 Définis ton objectif de candidatures pour cette semaine</span>
+      <button class="btn btn-sm btn-secondary" onclick="showModal('modal-objectif')">Définir →</button>
+    </div>
+    {% endif %}
+  </div>
+  <div style="display:flex;flex-direction:column;gap:8px;">
+    <a href="/generateur" class="btn btn-secondary" style="justify-content:center;">✦ Générer CV / LM</a>
+    <a href="/simulateur" class="btn btn-secondary" style="justify-content:center;">◇ Simuler entretien</a>
+    <button class="btn btn-secondary" onclick="toggleOffres()" style="justify-content:center;">⟳ Chercher offres</button>
+  </div>
+</div>
+
+<!-- Relances urgentes -->
+{% if stats.relances_dues > 0 %}
+<div class="alert alert-warning" style="margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;">
+  <span>⚡ <strong>{{ stats.relances_dues }} relance(s)</strong> en attente — ne laisse pas passer ça !</span>
+  <a href="/relances" style="color:var(--amber);font-weight:600;font-size:0.82rem;">Traiter maintenant →</a>
+</div>
+{% endif %}
+
+<!-- Synthèse hebdo (chargée en JS) -->
+<div class="card" id="synthese-card" style="margin-bottom:20px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+    <div class="card-title">Bilan de la semaine</div>
+    <span id="synthese-date" style="font-size:0.72rem;color:var(--text3);font-family:'JetBrains Mono';"></span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;" id="synthese-content">
+    <div class="stat-card"><div class="stat-val" id="s-envoyees" style="font-size:1.4rem;">—</div><div class="stat-label">Envoyées cette semaine</div></div>
+    <div class="stat-card"><div class="stat-val" id="s-reponses" style="font-size:1.4rem;color:var(--teal);">—</div><div class="stat-label">Réponses reçues</div></div>
+    <div class="stat-card"><div class="stat-val" id="s-relances" style="font-size:1.4rem;color:var(--amber);">—</div><div class="stat-label">Relances faites</div></div>
+    <div class="stat-card"><div class="stat-val" id="s-taux" style="font-size:1.4rem;color:var(--purple-light);">—</div><div class="stat-label">Taux de réponse</div></div>
+  </div>
+  <div id="s-evolution" style="margin-top:10px;font-size:0.78rem;color:var(--text3);"></div>
+</div>
+
+<!-- Graphiques -->
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;" id="charts-section">
+  <div class="card">
+    <div class="card-title" style="margin-bottom:12px;">Répartition des statuts</div>
+    <canvas id="chart-statuts" height="200"></canvas>
+  </div>
+  <div class="card">
+    <div class="card-title" style="margin-bottom:12px;">Candidatures / semaine</div>
+    <canvas id="chart-semaines" height="200"></canvas>
+  </div>
+</div>
+
+<!-- Taux de réponse par secteur + métriques -->
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
+  <div class="card" id="card-secteurs" style="display:none;">
+    <div class="card-title" style="margin-bottom:14px;">Taux de réponse par secteur</div>
+    <div id="secteurs-bars"></div>
+    <div style="margin-top:10px;display:flex;align-items:center;gap:16px;font-size:0.72rem;color:var(--text3);">
+      <span id="delai-moyen-label"></span>
+    </div>
+  </div>
+  <div class="card" id="card-alertes30" style="display:none;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <div class="card-title" style="color:var(--coral);">⚠ Silence &gt;30 jours</div>
+      <span id="badge-alertes30" style="font-size:0.72rem;padding:2px 8px;border-radius:10px;background:var(--coral)22;color:var(--coral);"></span>
+    </div>
+    <div id="alertes30-list" style="font-size:0.8rem;"></div>
+    <div style="margin-top:10px;">
+      <a href="/candidatures" style="font-size:0.75rem;color:var(--purple-light);text-decoration:none;">Relancer ces candidatures →</a>
+    </div>
+  </div>
+</div>
+
+<!-- Candidatures récentes -->
+<div class="card" style="margin-bottom:20px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+    <div class="card-title">Candidatures récentes</div>
+    <div style="display:flex;gap:8px;">
+      <a href="/kanban" class="btn btn-secondary btn-sm">Vue Kanban</a>
+      <a href="/candidatures" class="btn btn-secondary btn-sm">Tout voir →</a>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>Entreprise</th><th>Poste</th><th>Date</th><th>Statut</th><th>Actions</th>
+      </tr></thead>
+      <tbody>
+        {% for c in candidatures %}
+        <tr>
+          <td style="font-weight:600;color:var(--text)">{{ c.entreprise }}</td>
+          <td style="color:var(--text2);">{{ c.poste }}</td>
+          <td style="font-family:'JetBrains Mono';font-size:0.75rem;color:var(--text3);">{{ c.date_postule or '—' }}</td>
+          <td>
+            <span class="badge badge-{% if c.statut == 'Envoyée' %}envoyee{% elif c.statut == 'En attente' %}attente{% elif c.statut == 'Relance 1' %}relance1{% elif c.statut == 'Relance 2' %}relance2{% elif c.statut == 'Entretien planifié' %}entretien{% elif c.statut == 'Acceptée' %}acceptee{% elif c.statut == 'Refusée' %}refusee{% else %}attente{% endif %}">
+              {{ c.statut }}
+            </span>
+          </td>
+          <td>
+            <div style="display:flex;gap:6px;">
+              <a href="/generateur?e={{ c.entreprise|urlencode }}&p={{ c.poste|urlencode }}" class="btn btn-sm btn-secondary">✦ CV/LM</a>
+              {% if c.statut in ['Envoyée','En attente','Relance 1'] %}
+              <a href="/relances" class="btn btn-sm btn-secondary" style="color:var(--amber);">Relancer</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+        {% if not candidatures %}
+        <tr><td colspan="5" style="text-align:center;color:var(--text3);padding:32px;">
+          Aucune candidature pour l'instant.
+          <button class="btn btn-sm btn-primary" style="margin-left:12px;" onclick="showModal('modal-add-cand')">+ Première candidature →</button>
+        </td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Section offres (toggle) -->
+<div id="offres-section" style="display:none;margin-bottom:20px;">
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+      <div class="card-title">Offres suggérées</div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <div class="loading" id="loading-offres"><div class="spinner"></div> Recherche en cours...</div>
+        <button class="btn btn-secondary btn-sm" onclick="toggleOffres()">Fermer ✕</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr auto;gap:12px;margin-bottom:16px;align-items:end;">
+      <input id="q-offres" value="systèmes embarqués alternance" placeholder="Mots-clés..." style="max-width:400px;">
+      <button class="btn btn-primary btn-sm" onclick="rechercherOffres()">Rechercher</button>
+    </div>
+    <div id="offres-list" style="max-height:500px;overflow-y:auto;"></div>
+  </div>
+</div>
+
+<!-- Modal ajouter candidature -->
+<div class="modal-overlay" id="modal-add-cand">
+  <div class="modal">
+    <div class="modal-title">Nouvelle candidature</div>
+    <div class="form-grid">
+      <div class="form-row">
+        <div class="form-group"><label>Entreprise *</label><input id="c-entreprise" placeholder="Thales, Safran..."></div>
+        <div class="form-group"><label>Secteur</label>
+          <select id="c-secteur">
+            <option>Défense</option><option>Aéronautique</option><option>Automobile</option>
+            <option>Énergie</option><option>Maritime</option><option>Nucléaire</option><option>Autre</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label>Poste *</label><input id="c-poste" placeholder="Alternant Systèmes Embarqués..."></div>
+      <div class="form-row">
+        <div class="form-group"><label>Ville</label><input id="c-ville" placeholder="Paris, Massy..."></div>
+        <div class="form-group"><label>Source</label>
+          <select id="c-source">
+            <option>LinkedIn</option><option>Indeed</option><option>WTTJ</option><option>Handshake</option>
+            <option>Forum ESIEA</option><option>Site entreprise</option><option>Email</option><option>Autre</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label>Lien offre</label><input id="c-lien" placeholder="https://..."></div>
+      <div class="form-row">
+        <div class="form-group"><label>Date de postulation</label><input type="date" id="c-date"></div>
+        <div class="form-group"><label>Statut</label>
+          <select id="c-statut">
+            <option>Envoyée</option><option>En cours de rédaction</option><option>En attente</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label>Notes</label><textarea id="c-notes" placeholder="Infos utiles..."></textarea></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;">
+      <button class="btn btn-secondary" onclick="hideModal('modal-add-cand')">Annuler</button>
+      <button class="btn btn-primary" onclick="ajouterCandidature()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal objectif -->
+<div class="modal-overlay" id="modal-objectif">
+  <div class="modal" style="max-width:360px;">
+    <div class="modal-title">Objectif hebdomadaire</div>
+    <div class="form-group">
+      <label>Candidatures à envoyer cette semaine</label>
+      <input type="number" id="obj-val" value="5" min="1" max="30">
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;">
+      <button class="btn btn-secondary" onclick="hideModal('modal-objectif')">Annuler</button>
+      <button class="btn btn-primary" onclick="setObjectif()">Valider</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Init date today
+document.addEventListener('DOMContentLoaded',()=>{
+  const d=document.getElementById('c-date');
+  if(d) d.value=new Date().toISOString().split('T')[0];
+});
+
+async function ajouterCandidature(){
+  const d={
+    entreprise:document.getElementById('c-entreprise').value.trim(),
+    secteur:document.getElementById('c-secteur').value,
+    poste:document.getElementById('c-poste').value.trim(),
+    ville:document.getElementById('c-ville').value,
+    source:document.getElementById('c-source').value,
+    lien:document.getElementById('c-lien').value,
+    date_postule:document.getElementById('c-date').value||new Date().toISOString().split('T')[0],
+    statut:document.getElementById('c-statut').value,
+    notes:document.getElementById('c-notes').value
+  };
+  if(!d.entreprise||!d.poste){toast('Entreprise et poste sont obligatoires','error');return;}
+  const btn=event.target;
+  btn.disabled=true; btn.textContent='Enregistrement...';
+  try {
+    const r = await api('/api/candidature','POST',d);
+    if(r && r.success) {
+      hideModal('modal-add-cand');
+      location.reload();
+    } else {
+      toast('Erreur : ' + (r && r.error ? r.error : 'Réessaie'),'error');
+      btn.disabled=false; btn.textContent='Enregistrer';
+    }
+  } catch(e) {
+    toast('Erreur réseau : ' + e.message,'error');
+    btn.disabled=false; btn.textContent='Enregistrer';
+  }
+}
+
+async function setObjectif(){
+  await api('/api/objectif','POST',{objectif:parseInt(document.getElementById('obj-val').value)});
+  hideModal('modal-objectif');
+  location.reload();
+}
+
+let offresVisible=false;
+function toggleOffres(){
+  offresVisible=!offresVisible;
+  const s=document.getElementById('offres-section');
+  s.style.display=offresVisible?'block':'none';
+  if(offresVisible && document.getElementById('offres-list').innerHTML===''){
+    rechercherOffres();
+  }
+}
+
+async function rechercherOffres(){
+  const kw=document.getElementById('q-offres').value||'systèmes embarqués alternance';
+  document.getElementById('loading-offres').classList.add('show');
+  const data=await api('/api/rechercher-offres','POST',{mots_cles:kw,ville:'Île-de-France'});
+  document.getElementById('loading-offres').classList.remove('show');
+  const list=document.getElementById('offres-list');
+  if(!data.offres||!data.offres.length){
+    list.innerHTML='<p style="color:var(--text3);padding:16px;">Aucune offre trouvée. Vérifie ta connexion ou configure France Travail API dans <a href="/config" style="color:var(--purple-light);">Configuration</a>.</p>';
+    return;
+  }
+  list.innerHTML=data.offres.map(o=>{
+    const score=o.score_match||0;
+    const scoreColor=score>=80?'var(--green)':score>=60?'var(--amber)':'var(--text3)';
+    const scoreBg=score>=80?'#002d1a':score>=60?'#2d1f00':'#1a1a2e';
+    if(o.is_search_link){
+      return `<div style="border:1px solid var(--border);border-radius:8px;padding:12px 16px;margin-bottom:8px;display:flex;align-items:center;gap:12px;">
+        <span style="font-size:0.75rem;color:var(--text3);width:40px;text-align:center;">🔗</span>
+        <div style="flex:1;font-size:0.82rem;color:var(--text2);">${o.entreprise} — ${o.description||''}</div>
+        <a href="${o.lien}" target="_blank" class="btn btn-sm btn-secondary">Ouvrir →</a>
+      </div>`;
+    }
+    return `<div style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:10px;display:flex;gap:14px;align-items:flex-start;">
+      <div style="background:${scoreBg};color:${scoreColor};border-radius:50%;width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.82rem;flex-shrink:0;">${score}%</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:600;color:var(--text);margin-bottom:2px;">${o.entreprise}</div>
+        <div style="font-size:0.82rem;color:var(--text2);margin-bottom:2px;">${o.titre||o.poste||'Alternance'}</div>
+        <div style="font-size:0.75rem;color:var(--text3);">${o.ville||'—'} · <span style="color:var(--purple-light);">${o.source||''}</span> ${o.date?'· '+o.date:''}</div>
+        ${o.description?`<div style="font-size:0.78rem;color:var(--text3);margin-top:6px;line-height:1.5;">${o.description}</div>`:''}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+        ${o.lien?`<a href="${o.lien}" target="_blank" class="btn btn-sm btn-secondary">Voir l'offre</a>`:''}
+        <button class="btn btn-sm btn-primary" onclick='postulerOffre(${JSON.stringify(o)})'>+ Tracker</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function postulerOffre(o){
+  if(typeof o==='string') o=JSON.parse(o);
+  await api('/api/candidature','POST',{
+    entreprise:o.entreprise||'—',
+    poste:o.titre||o.poste||'Alternance',
+    secteur:o.secteur||'',
+    ville:o.ville||'',
+    source:o.source||'AlternanceAI',
+    lien:o.lien||'',
+    date_postule:new Date().toISOString().split('T')[0],
+    statut:'En attente'
+  });
+  toast('✓ "'+o.entreprise+'" ajouté au tracker !','success');
+  location.reload();
+}
+
+// ─── Graphiques ───────────────────────────────────────────────────────────────
+(async()=>{
+  try {
+    await new Promise(resolve=>{
+      if(window.Chart){resolve();return;}
+      const s=document.createElement('script');
+      s.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js';
+      s.onload=resolve; document.head.appendChild(s);
+    });
+    const stats=await api('/api/stats');
+    const PALETTE={
+      'Envoyée':'#7c6fcd','En attente':'#60a5fa','Relance 1':'#fbbf24',
+      'Relance 2':'#fb923c','Entretien planifié':'#4ade80','Acceptée':'#4ade80',
+      'Refusée':'#f87171','En cours de rédaction':'#5a5f7d'
+    };
+    // Donut statuts
+    if(stats.statuts && stats.statuts.length){
+      new Chart(document.getElementById('chart-statuts'),{
+        type:'doughnut',
+        data:{
+          labels:stats.statuts.map(s=>s.statut),
+          datasets:[{data:stats.statuts.map(s=>s.count),
+            backgroundColor:stats.statuts.map(s=>PALETTE[s.statut]||'#5a5f7d'),
+            borderColor:'#07080f',borderWidth:2}]
+        },
+        options:{plugins:{legend:{labels:{color:'#9095b5',font:{size:11}}}},cutout:'65%'}
+      });
+    }
+    // Bar semaines
+    if(stats.semaines && stats.semaines.length){
+      new Chart(document.getElementById('chart-semaines'),{
+        type:'bar',
+        data:{
+          labels:stats.semaines.map(s=>s.semaine.replace(/\d{4}-/,'')),
+          datasets:[{label:'Candidatures',data:stats.semaines.map(s=>s.count),
+            backgroundColor:'#7c6fcd55',borderColor:'#7c6fcd',borderWidth:1,borderRadius:4}]
+        },
+        options:{scales:{
+          x:{ticks:{color:'#5a5f7d',font:{size:10}},grid:{color:'#1e2240'}},
+          y:{ticks:{color:'#5a5f7d',stepSize:1},grid:{color:'#1e2240'},beginAtZero:true}
+        },plugins:{legend:{display:false}}}
+      });
+    }
+    // Masquer section si pas de données
+    if(!stats.statuts.length && !stats.semaines.length){
+      document.getElementById('charts-section').style.display='none';
+    }
+
+    // Taux par secteur
+    if(stats.secteurs && stats.secteurs.length){
+      const card=document.getElementById('card-secteurs');
+      card.style.display='block';
+      const bars=document.getElementById('secteurs-bars');
+      bars.innerHTML=stats.secteurs.map(s=>{
+        const taux=s.total>0?Math.round(s.reponses/s.total*100):0;
+        const color=taux>=50?'var(--green)':taux>=25?'var(--amber)':'var(--coral)';
+        return `<div style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:3px;">
+            <span style="color:var(--text2);">${s.secteur}</span>
+            <span style="color:${color};font-weight:600;">${taux}% <span style="color:var(--text3);font-weight:400;">(${s.reponses}/${s.total})</span></span>
+          </div>
+          <div style="background:var(--bg3);border-radius:4px;height:6px;">
+            <div style="background:${color};width:${taux}%;height:100%;border-radius:4px;transition:width .6s;"></div>
+          </div>
+        </div>`;
+      }).join('');
+      if(stats.delai_moyen_jours){
+        document.getElementById('delai-moyen-label').textContent=`⏱ Délai moyen avant relance : ${stats.delai_moyen_jours} jours`;
+      }
+    }
+
+    // Alertes 30j
+    if(stats.sans_reponse_30j > 0){
+      const card30=document.getElementById('card-alertes30');
+      card30.style.display='block';
+      document.getElementById('badge-alertes30').textContent=`${stats.sans_reponse_30j} candidature(s)`;
+      const list=document.getElementById('alertes30-list');
+      list.innerHTML=(stats.alertes_30j||[]).map(a=>
+        `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);">
+          <div>
+            <span style="font-weight:600;color:var(--text);">${a.entreprise}</span>
+            <span style="color:var(--text3);"> — ${a.poste}</span>
+          </div>
+          <span style="color:var(--coral);font-size:0.75rem;font-family:'JetBrains Mono';">${a.jours}j</span>
+        </div>`
+      ).join('');
+    }
+  } catch(e){ document.getElementById('charts-section').style.display='none'; }
+})();
+
+// Synthèse hebdo
+document.addEventListener('DOMContentLoaded', async()=>{
+  try {
+    const d=await api('/api/synthese-hebdo');
+    if(d.envoyees_cette_semaine!==undefined){
+      document.getElementById('s-envoyees').textContent=d.envoyees_cette_semaine;
+      document.getElementById('s-reponses').textContent=d.reponses_recues;
+      document.getElementById('s-relances').textContent=d.relances_faites;
+      document.getElementById('s-taux').textContent=(d.taux_reponse||0)+'%';
+      if(d.semaine) document.getElementById('synthese-date').textContent='Semaine du '+d.semaine;
+      const evo=d.evolution||0;
+      const evoEl=document.getElementById('s-evolution');
+      if(evo>0) evoEl.innerHTML=`<span style="color:var(--green)">↑ +${evo} candidatures vs semaine dernière</span>`;
+      else if(evo<0) evoEl.innerHTML=`<span style="color:var(--coral)">↓ ${evo} candidatures vs semaine dernière</span>`;
+      else evoEl.innerHTML=`<span style="color:var(--text3)">→ Même rythme que la semaine dernière</span>`;
+    }
+  } catch(e){ console.warn('Synthèse hebdo non chargée:', e); }
+});
+</script>
+{% endblock %}
