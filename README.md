@@ -1,8 +1,10 @@
-# 🎯 AlternanceAI — Assistant IA pour la Recherche d'Alternance
+> 📌 **Version de mai 2026, une nouvelle version est en cours de développement.**
+
+# 🎯 AlternanceAI : Assistant IA pour la Recherche d'Alternance
 
 Application web Flask complète pour automatiser et optimiser la recherche d'alternance : tracking des candidatures, génération de CVs personnalisés par IA, simulateur d'entretien, scoring d'offres et bien plus.
 
-> 🚧 **En développement actif** — fonctionnalités principales opérationnelles, tests de robustesse en cours.
+> 🚧 **En développement actif** : fonctionnalités principales opérationnelles, tests de robustesse en cours.
 
 ---
 
@@ -83,7 +85,7 @@ python app.py
 
 ## 🔑 Configuration (optionnelle)
 
-L'app fonctionne **sans clé API** — elle génère des prompts à coller dans Claude/Gemini.
+L'app fonctionne **sans clé API** : elle génère des prompts à coller dans Claude/Gemini.
 
 Pour activer la génération automatique, créer un fichier `.env` :
 ```
@@ -111,12 +113,12 @@ CONTACT_GITHUB="github.com/votre-compte"
 
 | Module | État |
 |--------|------|
-| Tracking candidatures (Kanban + CRUD) | ✅ Stable |
-| Génération CV + LM par IA | ✅ Stable |
-| Simulateur d'entretien | ✅ Stable |
-| Export PDF / Excel | ✅ Stable |
-| Scraping offres | ✅ Stable |
-| Scoring offres | ✅ Stable |
+| Tracking candidatures (Kanban + CRUD) | 🧪 Prototype |
+| Génération CV + LM par IA | 🧪 Prototype |
+| Simulateur d'entretien | 🧪 Prototype |
+| Export PDF / Excel | 🧪 Prototype |
+| Scraping offres | 🧪 Prototype |
+| Scoring offres | 🧪 Prototype |
 | Notifications & relances | 🚧 En test |
 | MCP Server Claude Desktop | 🚧 En test |
 | Portfolio génération | 🚧 En test |
@@ -124,7 +126,7 @@ CONTACT_GITHUB="github.com/votre-compte"
 ## 👩‍💻 Auteure
 
 **Vanelle Stéphanie MANGOUA DJOUSSEU**  
-BTS Systèmes Numériques — Option Informatique & Réseaux  
+BTS Systèmes Numériques (option Informatique & Réseaux)  
 Recherche d'alternance en IA & Systèmes Embarqués  
 
 [![GitHub](https://img.shields.io/badge/GitHub-STEPHANIE3004-181717?logo=github)](https://github.com/STEPHANIE3004)
